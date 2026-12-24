@@ -1,3 +1,4 @@
+import "./member-mock";
 import { test, expect } from "vitest";
 import { execute, initial, path, home, complete } from "../lib/shell";
 import { extra, course, passed, cases, xp } from "../lib/course";
@@ -19,6 +20,7 @@ const call = async (data: object) =>
     await POST(
       new Request("http://localhost", {
         method: "POST",
+        headers: { authorization: "Bearer member" },
         body: JSON.stringify(data),
       }),
     )
@@ -28,7 +30,7 @@ cases.forEach((m, j) =>
     const i = j + 30,
       { files, ticket } = await call({ i });
     const flag = execute(initial(files), m.example).out.match(
-      /LERVIA\{\w+\}/,
+      /STUDY\{\w+\}/,
     )?.[0];
     expect((await call({ i, ticket, flag })).ok).toBe(true);
     expect((await call({ i, ticket, flag: "bad" })).ok).toBe(false);

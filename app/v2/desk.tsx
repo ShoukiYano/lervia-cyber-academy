@@ -74,7 +74,7 @@ function Pane({
     ctx.font = "16px monospace";
     ctx.fillStyle = "#00d9ff";
     ctx.fillText(
-      "LERVIA  /  " + host + "  SIM  " + new Date().toISOString(),
+      "STUDY  /  " + host + "  SIM  " + new Date().toISOString(),
       14,
       26,
     );

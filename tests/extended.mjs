@@ -97,10 +97,10 @@ try {
     ][i];
     await input(cmd);
     const flag = (await p.locator(".xterm-rows:visible").innerText()).match(
-      /LERVIA\{\w+\}/,
+      /STUDY\{\w+\}/,
     )?.[0];
     assert(flag, "ctf " + i);
-    await p.getByPlaceholder("LERVIA{...}").fill(flag);
+    await p.getByPlaceholder("STUDY{...}").fill(flag);
     await click("FLAG 提出");
     await click("MISSION COMPLETE");
     await click("次へ →");

@@ -1,12 +1,12 @@
-# LERVIA CYBER ACADEMY
+# STUDY CYBER ACADEMY
 
 ## Academy V2
 
-[ダッシュボード](http://127.0.0.1:3300/v2) から Machines → Genesis → 起動で開始します。資料は仮想端末で読み、各段階の質問に答えてください。最後に発行されたFLAGと調査報告を提出します。CTFは LERVIA{答え} の形式です。Cyber Range の赤い機器は停止または経路不通を表します。Network Lab は独立した構成練習用です。
+[ダッシュボード](http://127.0.0.1:3300/v2) から Machines → Genesis → 起動で開始します。資料は仮想端末で読み、各段階の質問に答えてください。最後に発行されたFLAGと調査報告を提出します。CTFは STUDY{答え} の形式です。Cyber Range の赤い機器は停止または経路不通を表します。Network Lab は独立した構成練習用です。
 
 - 既存の23ルームを参照する15ルートと、新規のマシン10台、CTF30問、事件10件、監視当番5件。既存学習とV2のXPを合算して表示します。レベルの基準は画面ごとに異なります。
 - 仮想端末、通信、障害はすべて教材内のシミュレーションです。実在の認証情報や個人情報を報告書・共有メモに入力しないでください。
-- ゲスト記録はブラウザとオリジンに紐付きます。会員演習にはSQL 006、チーム・企業機能には007〜009、会員の更新通知には010も必要です。[導入手順](docs/deployment.md) と [制約](docs/v2/known-issues.md) を確認してください。
+- ゲストはLinux基礎の5問限定です。会員演習にはSQL 006、チーム・企業機能には007〜009、会員の更新通知には010も必要です。[導入手順](docs/deployment.md) と [制約](docs/v2/known-issues.md) を確認してください。
 - 開発時は pnpm dev --hostname 127.0.0.1 --port 3300 を実行します。テストは pnpm test と node tests/v2.mjs です。後者はChromeと起動済みのサーバーを使います。
 
 ### Machines と Cyber Range の連携
@@ -33,7 +33,7 @@
 
 [ラボ一覧を開く](http://127.0.0.1:3300/labs) ・ [最初のルーム](http://127.0.0.1:3300/labs?room=1) ・ [使い方と管理](docs/virtual-lab.md) ・ [検証結果](docs/virtual-lab-progress.md)
 
-全23ルーム・156タスク。端末の「処理を可視化」から[リアルタイム処理可視化](docs/visualizer-progress.md)を開けます。[長編調査「霧の群島」全4章](http://127.0.0.1:3300/labs?campaign=1)、[分岐調査3件](http://127.0.0.1:3300/labs?stories=1)、[ツール実践3件](http://127.0.0.1:3300/labs?field=1)と[事件調査3件](docs/virtual-lab.md#事件調査)を含みます。Lervia Box と Lab Machine を起動し、端末、ファイル、教材用ブラウザで調べた内容を提出します。ローカルゲスト版は Supabase なしで動きます。再起動後もゲスト状態を維持する場合は LAB_SESSION_SECRET を固定してください。
+全23ルーム・156タスク。端末の「処理を可視化」から[リアルタイム処理可視化](docs/visualizer-progress.md)を開けます。[長編調査「霧の群島」全4章](http://127.0.0.1:3300/labs?campaign=1)、[分岐調査3件](http://127.0.0.1:3300/labs?stories=1)、[ツール実践3件](http://127.0.0.1:3300/labs?field=1)と[事件調査3件](docs/virtual-lab.md#事件調査)を含みます。Study Box と Lab Machine を起動し、端末、ファイル、教材用ブラウザで調べた内容を提出します。仮想ラボの利用には会員ログインが必要です。
 
 ![Virtual Cyber Lab](docs/virtual-connected.png)
 
@@ -56,7 +56,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-http://localhost:3000 で「ゲスト体験を始める」→「最初の任務へ」。Tab で候補を補完し Enter で実行します。自由練習では次の例を1行ずつ試せます。
+http://localhost:3000 で「ゲスト体験を始める」を押し、コマンドを入力して Enter で実行します。会員用の自由練習では次の例を1行ずつ試せます。
 
 ```sh
 mkdir sample
@@ -77,7 +77,7 @@ grep -in "error" application.log
 
 ![学習記録](docs/activity.png)
 
-ゲストの履歴は同一ブラウザ・同一オリジンの IndexedDB に保存されます。サイトデータの削除で失われます。CTFの判定は Next.js が担当します。未設定モードではサーバー再起動で既存CTFが無効になるためリセットしてください。入力には架空データのみを使用してください。
+ゲスト体験の進捗は画面を離れるとリセットされます。第6問以降には会員登録・ログインが必要です。入力には架空データのみを使用してください。
 
 ## 検証
 

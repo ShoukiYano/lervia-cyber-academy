@@ -20,7 +20,7 @@ function task(
     options,
     hints: [
       type === "FLAG"
-        ? "証拠に残された LERVIA{…} を探しましょう。"
+        ? "証拠に残された STUDY{…} を探しましょう。"
         : operation
           ? "実際に操作すると状態が記録されます。"
           : "資料に記録された事実と推測を分けましょう。",
@@ -134,7 +134,7 @@ function room(
       "service.txt":
         "HOST node-" + id + ".lab.test\nHTTPS 443\nDNS 53\nUSER observer",
       "system.log": "08:00 init\n08:01 network ready\n08:02 services ready",
-      "network.txt": "Lervia Box 192.0.2.10\nLab Machine 192.0.2." + (20 + id),
+      "network.txt": "Study Box 192.0.2.10\nLab Machine 192.0.2." + (20 + id),
       "server.conf": "debug=off\nrole=observer\naccess=restricted",
       ...files,
     },
@@ -146,7 +146,7 @@ import { storyRooms } from "./incidents";
 export const rooms = [
   room(
     1,
-    "Welcome to Lervia Lab",
+    "Welcome to Study Lab",
     "初出勤の日。観測基地の端末を起動し、配属先からのメッセージを受け取りましょう。",
     "入門",
     0,

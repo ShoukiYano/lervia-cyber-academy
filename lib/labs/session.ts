@@ -111,13 +111,13 @@ export function createSession(room: Room, owner: string, now: number): Session {
     return {
       machineId: randomUUID(),
       sessionId,
-      machineName: box ? "Lervia Box" : "Lab Machine",
+      machineName: box ? "Study Box" : "Lab Machine",
       machineType: type,
-      hostname: box ? "lervia" : "node-" + room.id + ".lab.test",
+      hostname: box ? "study" : "node-" + room.id + ".lab.test",
       virtualIpAddress: box
         ? "192.0.2.10"
         : "192.0.2." + (20 + (room.id % 200)),
-      operatingSystem: box ? "Lervia Linux" : room.template,
+      operatingSystem: box ? "Study Linux" : room.template,
       status: "OFF",
       createdAt: now,
       updatedAt: now,
@@ -259,8 +259,8 @@ function flag(s: Session) {
   return (
     Object.values(s.files)
       .join(" ")
-      .match(/LERVIA\{[a-z0-9]+\}/)?.[0] ||
-    "LERVIA{" + randomUUID().replaceAll("-", "").slice(0, 12) + "}"
+      .match(/STUDY\{[a-z0-9]+\}/)?.[0] ||
+    "STUDY{" + randomUUID().replaceAll("-", "").slice(0, 12) + "}"
   );
 }
 function loadFiles(s: Session, room: Room) {

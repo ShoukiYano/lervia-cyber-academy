@@ -6,6 +6,7 @@ import {
   type Session,
   type Room,
 } from "../../../lib/labs/model";
+import { updateLabBrand } from "../../../lib/branding";
 import { advance, createSession, present } from "../../../lib/labs/session";
 import { rooms } from "../../../lib/labs/rooms";
 import { seal, read } from "../../../lib/labs/proof";
@@ -64,8 +65,8 @@ export async function POST(req: Request) {
       ? createClient(url, secret, { auth: { persistSession: false } })
       : null;
   const user = db && token ? (await db.auth.getUser(token)).data.user : null;
-  if (token && !user) return error("認証を確認してください。", 401);
-  const owner = user?.id || "guest:" + body.guest;
+  if (!user || user.is_anonymous) return error("認証を確認してください。", 401);
+  const owner = user.id;
   let admin = false,
     catalog: Room[] = rooms;
   if (db && user) {
@@ -149,6 +150,7 @@ export async function POST(req: Request) {
     return error("このセッションは利用できません。", 403);
   const fresh = !s;
   if (!s) s = createSession(room, owner, now);
+  else updateLabBrand(s);
   const rev = s.version,
     action = body.action || { kind: "sync" };
   const stale =

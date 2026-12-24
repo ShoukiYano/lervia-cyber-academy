@@ -1,3 +1,4 @@
+import "./member-mock";
 import { expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { toolkit, categories, flows } from "../lib/toolkit";
@@ -38,13 +39,15 @@ test("図鑑とSQL初期教材の対応", () => {
   expect(p.reviews).toHaveLength(20);
 });
 test("ゲストは管理画面・正解キーにアクセス不可", async () => {
-  const request = (body: object) =>
+  const request = (body: object, member = true) =>
     POST(
       new Request("http://localhost/api/tools", {
         method: "POST",
+        headers: member ? { authorization: "Bearer member" } : {},
         body: JSON.stringify(body),
       }),
     );
+  expect((await request({}, false)).status).toBe(401);
   expect((await request({ edit: true })).status).toBe(403);
   expect((await request({ profile: toolkit[0] })).status).toBe(403);
   expect((await request({ save: builtins[0] })).status).toBe(403);

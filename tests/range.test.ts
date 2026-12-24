@@ -29,10 +29,10 @@ it("does not give race resets free time", () => {
   run("answer", 1000, "wrong");
   run("reset", 1100);
   run("start", 2100);
-  expect(run("answer", 5100, "LERVIA{/opt/app/log}").earned).toBe(50);
+  expect(run("answer", 5100, "STUDY{/opt/app/log}").earned).toBe(50);
   expect(s.races).toEqual([{ id: "ctf1", at: 5100, ms: 5000, points: 345 }]);
   run("start", 6100);
-  run("answer", 6200, "LERVIA{/opt/app/log}");
+  run("answer", 6200, "STUDY{/opt/app/log}");
   expect(s.races).toHaveLength(1);
 });
 it("refuses stale changes and prevents a client submitting fabricated readiness", () => {

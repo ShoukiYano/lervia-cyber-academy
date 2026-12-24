@@ -102,7 +102,7 @@ export function Question({
             onChange={(e) => A(e.target.value)}
             placeholder={
               t.type === "FLAG"
-                ? "LERVIA{…}"
+                ? "STUDY{…}"
                 : t.type === "NUMBER"
                   ? "数値で回答"
                   : "回答を入力"

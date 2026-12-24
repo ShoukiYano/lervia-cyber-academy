@@ -1,8 +1,57 @@
-node_modules
-.next
+# Environment variables and local credentials
 .env*
 !.env.example
+.envrc
+.secrets/
+credentials.json
+service-account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Vercel and Supabase CLI local state
+.vercel/
+/supabase/.temp/
+/supabase/.branches/
+/supabase/backups/
+*.dump
+
+# Dependencies, Next.js builds and TypeScript cache
+node_modules/
+.pnpm-store/
+.next/
+/out/
+/build/
+/dist/
+.turbo/
 *.tsbuildinfo
 next-env.d.ts
+.eslintcache
 
+# Runtime logs and diagnostics
 *.log
+*.log.*
+*.pid
+*.heapsnapshot
+*.tsbuildinfo.tmp
+
+# Test outputs, browser sessions and network captures
+/coverage/
+/playwright-report/
+/blob-report/
+/test-results/
+/playwright/.auth/
+storageState.json
+*.har
+*.tmp.png
+/ops-test.png
+
+# Local editor and OS files
+.idea/
+.vscode/*.local.*
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+Desktop.ini

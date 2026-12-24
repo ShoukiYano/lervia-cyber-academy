@@ -151,7 +151,7 @@ it("enforces evidence references after guest restore", () => {
     review: 0,
     miss: 0,
     hints: [],
-    flag: "LERVIA{test}",
+    flag: "STUDY{test}",
   };
   const restored = verify(sign(s, guest), guest);
   function submit(report: string) {
@@ -161,7 +161,7 @@ it("enforces evidence references after guest restore", () => {
         guest,
         id: "Blackout",
         step: 4,
-        answer: "LERVIA{test}",
+        answer: "STUDY{test}",
         action: "answer",
         report,
       }),

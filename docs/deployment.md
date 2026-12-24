@@ -2,8 +2,9 @@
 
 ## V2 の導入
 
-新規環境では supabase/migrations の 001 から 010 までを番号順に SQL Editor で適用します。既存環境ではバックアップ後、未適用のファイルだけを検証用プロジェクトで実行してください。
+新規環境では supabase/migrations の 001 から 011 までを番号順に SQL Editor で適用します。既存環境ではバックアップ後、未適用のファイルだけを検証用プロジェクトで実行してください。
 
+- 011_study_brand.sql は既存のツール教材20の問題文と正解を STUDY 表記に更新します。
 - 004_tools.sql と 005_visualizer.sql は既存教材用です。
 - 006_academy_v2.sql は会員の採点済み状態を保存します。Vercel では NEXT_PUBLIC_SUPABASE_URL、NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY、サーバー専用の SUPABASE_SECRET_KEY と LAB_SESSION_SECRET を環境ごとに設定します。署名鍵はデプロイ間で固定します。変更すると既存のゲスト記録は読めなくなります。
 - 007_workspaces.sql は招待制グループと研修課題の共有用です。運用前に検証用の別アカウントで招待、権限変更、別組織の読み書き拒否を確認します。参加者にはメンバー識別子と指定課題の進捗が共有されます。

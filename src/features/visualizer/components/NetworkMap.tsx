@@ -21,7 +21,7 @@ export type ViewProps = {
   answer?: (value: string) => void;
 };
 const roles = [
-  "Lervia Box",
+  "Study Box",
   "Router",
   "Firewall",
   "Switch",
@@ -156,7 +156,7 @@ export function NetworkMap({
             " ・ " +
             ip +
             " ・ " +
-            (id === 0 ? "Lervia Linux" : id === 4 ? n.host : "仮想 OS") +
+            (id === 0 ? "Study Linux" : id === 4 ? n.host : "仮想 OS") +
             " ・ " +
             status +
             " ・ " +

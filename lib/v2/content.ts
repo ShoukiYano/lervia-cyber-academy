@@ -302,10 +302,10 @@ for (const [i, line] of puzzles.split("\n").entries()) {
     os: "解析卓",
     minutes: 5,
     xp: 50,
-    story: "記録を解析し、答えを LERVIA{答え} の形式で提出してください。",
+    story: "記録を解析し、答えを STUDY{答え} の形式で提出してください。",
     data: [data],
     file: "record.txt",
-    questions: [q(prompt, "LERVIA{" + answer + "}", hint, why)],
+    questions: [q(prompt, "STUDY{" + answer + "}", hint, why)],
   });
 }
 const cases = `消えた顧客データ|顧客表の行数が減った|名簿更新開始;import 重複判定 key=city;同一市の行を統合|誤った照合キーは？|city|同じ市には複数顧客がいます。|顧客IDで再照合

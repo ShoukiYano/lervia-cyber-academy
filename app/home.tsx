@@ -11,11 +11,11 @@ export function Brand({ click }: { click: () => void }) {
   return (
     <button className="brand ghost" onClick={click}>
       <svg viewBox="0 0 48 48">
-        <path fill="#268bff" d="M2 6h12l12 32h18l-5 7H18z" />
-        <path fill="#41dfff" d="M18 6h11l-4 10h-3zm12 27-5-12 8-15h13z" />
+        <path fill="#268bff" d="M5 34h25l3-5H16l-7-8h28l7 8-8 13H1z" />
+        <path fill="#41dfff" d="M12 6h35l-5 8H18l-3 5H5z" />
       </svg>
       <span>
-        LERVIA<small>CYBER ACADEMY</small>
+        STUDY<small>CYBER ACADEMY</small>
       </span>
     </button>
   );
@@ -77,9 +77,6 @@ export function Landing({
       <header>
         <Brand click={() => window.scrollTo(0, 0)} />
         <div className="push" />
-        <button className="ghost hide" onClick={() => location.assign("/labs")}>
-          Virtual Cyber Lab
-        </button>
         <button className="ghost" onClick={() => auth("ログイン")}>
           ログイン
         </button>
@@ -104,6 +101,7 @@ export function Landing({
               <br />
               Linux・サイバーセキュリティ実践学習。
             </p>
+            <p>登録なしでLinux基礎の最初の5問を体験できます。</p>
             <div className="row">
               <button className="primary large" onClick={go}>
                 <Terminal />
@@ -117,21 +115,21 @@ export function Landing({
           <div className="demo">
             <div className="row bar">
               <i className="dot" />
-              <small>student@lervia: ~</small>
+              <small>student@study: ~</small>
               <Terminal className="push" size={17} />
             </div>
             <pre>
-              ┌──(<span className="green">student㉿lervia</span>)-[~]{"\n"}└─${" "}
+              ┌──(<span className="green">student㉿study</span>)-[~]{"\n"}└─${" "}
               <b>ls -a</b>
               {"\n"}
               <span style={{ color: "#82adff" }}>
                 Documents/ welcome.txt .signal
               </span>
-              {"\n\n"}┌──(<span className="green">student㉿lervia</span>)-[~]
+              {"\n\n"}┌──(<span className="green">student㉿study</span>)-[~]
               {"\n"}└─$ <b>cat .signal</b>
               {"\n"}
               <span className="green">orbit</span>
-              {"\n\n"}┌──(<span className="green">student㉿lervia</span>)-[~]
+              {"\n\n"}┌──(<span className="green">student㉿study</span>)-[~]
               {"\n"}└─$ <span className="blink">▋</span>
             </pre>
           </div>

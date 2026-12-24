@@ -19,7 +19,7 @@ export default async function Verify({
   return (
     <div style={{ padding: "8%", maxWidth: 820, margin: "auto" }}>
       <article>
-        <p>LERVIA CYBER ACADEMY　/　署名確認済み</p>
+        <p>STUDY CYBER ACADEMY　/　署名確認済み</p>
         <h1>修了証　{c.course}</h1>
         <p>得点 {c.score} / 100</p>
         <p>

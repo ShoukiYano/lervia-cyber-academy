@@ -1,4 +1,4 @@
-# LERVIA CYBER ACADEMY
+# STUDY CYBER ACADEMY
 # Webアプリケーション開発プロジェクト
 
 あなたは以下の能力を持つシニアフルスタックエンジニアです。
@@ -28,7 +28,7 @@ Webアプリケーションを開発してください。
 
 ■ サービス名
 
-LERVIA CYBER ACADEMY
+STUDY CYBER ACADEMY
 
 ■ サービスの目的
 
@@ -274,7 +274,7 @@ JetBrains Mono
 
 表示内容
 
-- LERVIA CYBER ACADEMYのロゴ
+- STUDY CYBER ACADEMYのロゴ
 - オリジナルのサイバー風背景
 - キャッチコピー
 - 仮想ターミナルのデモ
@@ -423,7 +423,7 @@ Webブラウザの中に独自のLinuxデスクトップ環境を再現する。
 
 プロンプト例
 
-┌──(student㉿lervia)-[~]
+┌──(student㉿study)-[~]
 └─$
 
 以下の機能を実装する。
@@ -989,7 +989,7 @@ CTF形式のチャレンジを用意する。
 
 FLAG形式
 
-LERVIA{xxxxxxxx}
+STUDY{xxxxxxxx}
 
 ■ カテゴリ
 
@@ -1140,7 +1140,7 @@ Lv.60～69 Incident Responder
 Lv.70～79 Forensic Specialist
 Lv.80～89 Cyber Expert
 Lv.90～99 Cyber Master
-Lv.100 Lervia Legend
+Lv.100 Study Legend
 
 ■ 経験値
 

@@ -9,7 +9,7 @@ import {
 } from "./cascade";
 import { signals, line, corroborated, causes } from "./soc";
 export const orgs = [
-  "Lervia Bank",
+  "Study Bank",
   "Nova Commerce",
   "Axis Technologies",
   "Blue Harbor Logistics",

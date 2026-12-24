@@ -2,7 +2,7 @@
 
 |企業|業務|連携マシン|
 |---|---|---|
-|Lervia Bank|決済照合|Blackout・Oracle|
+|Study Bank|決済照合|Blackout・Oracle|
 |Nova Commerce|顧客注文|Mirage|
 |Axis Technologies|配布管理|Phantom|
 |Blue Harbor Logistics|配送追跡|Echo|

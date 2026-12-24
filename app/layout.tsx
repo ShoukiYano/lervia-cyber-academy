@@ -5,7 +5,7 @@ import "@fontsource-variable/noto-sans-jp";
 import "@xyflow/react/dist/style.css";
 import "./style.css";
 import "./utilities.css";
-export const metadata = { title: "LERVIA CYBER ACADEMY" };
+export const metadata = { title: "STUDY CYBER ACADEMY" };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ja">

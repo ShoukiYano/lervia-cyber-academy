@@ -309,7 +309,7 @@ export function Workspace({
         style={{ display: mode === "terminal" ? "flex" : "none" }}
       >
         <div className="row terminal-head">
-          <b>student@lervia</b>
+          <b>student@study</b>
           <code>{s.r.v.cwd}</code>
         </div>
         <Console {...props} />

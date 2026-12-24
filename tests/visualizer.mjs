@@ -93,7 +93,7 @@ try {
   await modal.locator(".react-flow__node").first().click();
   await modal
     .locator(".vx-note")
-    .getByText(/Lervia/)
+    .getByText(/Study/)
     .waitFor();
   await select("表示モード", "Packet");
   await modal.locator("tbody tr").nth(2).click();
@@ -167,7 +167,7 @@ try {
   await modal.locator("pre").filter({ hasText: "portal.lab.test" }).waitFor();
   await click("可視化を閉じる");
   await click("教材", p);
-  await click("Lervia Box その他", p);
+  await click("Study Box その他", p);
   p.once("dialog", (d) => d.accept());
   await click("初期化", p);
   await click("操作用マシンを起動", p);

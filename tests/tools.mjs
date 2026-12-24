@@ -43,7 +43,7 @@ const answers = [
   "監査ログ",
   "配信",
   "C7/許可",
-  "LERVIA{print_18_12}",
+  "STUDY{print_18_12}",
 ];
 const reviews = [
   "TCP",

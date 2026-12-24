@@ -1,3 +1,4 @@
+import { trialCommands, trialIds } from "../../../lib/trial";
 import { z } from "zod";
 import { createHmac, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -44,17 +45,23 @@ export async function POST(req: Request) {
     token = req.headers.get("authorization")?.slice(7);
   const db = token && secret && url ? createClient(url, secret) : null;
   const user = db && token ? (await db.auth.getUser(token)).data.user : null;
-  if (token && !user) return Response.json({ ok: false }, { status: 401 });
-  const guest = req.headers.get("x-lervia-session")?.slice(0, 64) || "local";
-  const subject =
-    (data.data.practice ? "practice:" : "rank:") +
-    (user?.id || "guest:" + guest);
+  if ((token && !user) || user?.is_anonymous)
+    return Response.json({ ok: false }, { status: 401 });
+  if (!user) {
+    if (!trialIds.includes(i) || data.data.practice || ticket || flag)
+      return Response.json({ ok: false }, { status: 401 });
+    if (lines.length !== 1 || !trialCommands.includes(lines[0]))
+      return Response.json({ ok: false });
+    const result = execute(initial(), lines[0]);
+    return Response.json({ ok: passed(i, result), out: result.out });
+  }
+  const subject = (data.data.practice ? "practice:" : "rank:") + user.id;
   if (limited(subject, 90))
     return Response.json({ ok: false }, { status: 429 });
   if (isCTF(i)) {
     const stamp = ticket?.split(".")[0] || String(Date.now()),
       id = subject + "-" + i + "-" + stamp;
-    const answer = "LERVIA{" + sign("flag" + id).slice(0, 12) + "}";
+    const answer = "STUDY{" + sign("flag" + id).slice(0, 12) + "}";
     if (!ticket) {
       const file = [
         ".memo",

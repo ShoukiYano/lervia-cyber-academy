@@ -46,7 +46,7 @@ export function Report({ s }: { s: View }) {
         type: "text/plain;charset=utf-8",
       }),
     );
-    link.download = "LERVIA-case-" + s.room + ".txt";
+    link.download = "STUDY-case-" + s.room + ".txt";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 3000);
   }

@@ -8,7 +8,7 @@ export const course =
 1|現在地を確認しよう|配属先に到着。作業場所の絶対パスを報告しよう。|pwd|pwd|/home/student
 2|ファイル一覧を確認しよう|引き継ぎ資料のあるホームの一覧を確認しよう。|ls|ls tree find|welcome.txt
 3|ディレクトリを移動しよう|調査班の Documents に移動しよう。|cd Documents|@|Documents
-4|ファイルを読み取ろう|前任者の welcome.txt の挨拶を読もう。|cat welcome.txt|cat less head tail|Welcome to LERVIA
+4|ファイルを読み取ろう|前任者の welcome.txt の挨拶を読もう。|cat welcome.txt|cat less head tail|Welcome to STUDY
 5|隠しファイルを発見しよう|一覧から消えたドット付きの信号ファイルを探そう。|ls -a|ls find tree|.signal
 6|フォルダを作成しよう|観測結果を保管する sample ディレクトリをホームに作ろう。|mkdir sample|dir|sample
 7|ファイルを作成しよう|通信テスト用の test.txt をホームに作ろう。|touch test.txt|file|test.txt
@@ -175,7 +175,7 @@ export function passed(i: number, r: Result) {
     case "file":
       return typeof f[p] === "string";
     case "copy":
-      return f[p] === "Welcome to LERVIA" && f[p] === f[home + "/welcome.txt"];
+      return f[p] === "Welcome to STUDY" && f[p] === f[home + "/welcome.txt"];
     case "move":
       return f[p] === "archive" && f[home + "/old.txt"] === undefined;
     case "delete":

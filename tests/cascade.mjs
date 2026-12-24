@@ -69,7 +69,7 @@ try {
   await click("提出");
   const flag = await p
     .locator("pre")
-    .filter({ hasText: "LERVIA{" })
+    .filter({ hasText: "STUDY{" })
     .innerText();
   const report = p.getByPlaceholder(/調査報告/);
   await report.fill("障害の原因に対処し業務の復旧を確認しました。");

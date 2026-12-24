@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { studyFlag } from "../../../lib/branding";
 import { z } from "zod";
 import {
   builtins,
@@ -40,9 +41,9 @@ export async function POST(req: Request) {
     url && key && token
       ? createClient(url, key, { auth: { persistSession: false } })
       : null;
-  const owner =
-    db && token ? (await db.auth.getUser(token)).data.user?.id : null;
-  if (token && !owner) return error("再ログインしてください", 401);
+  const user = db && token ? (await db.auth.getUser(token)).data.user : null;
+  const owner = user?.id;
+  if (!owner || user?.is_anonymous) return error("再ログインしてください", 401);
   const admin = !!(
     db &&
     owner &&
@@ -83,6 +84,10 @@ export async function POST(req: Request) {
     if (custom.error) return error("SQL 004 を確認してください", 503);
     for (const row of custom.data) {
       const lesson = lessonSchema.parse(row.definition);
+      if (lesson.id === 20) {
+        lesson.question = studyFlag(lesson.question);
+        lesson.answer = studyFlag(lesson.answer);
+      }
       lessons.set(lesson.id, lesson);
     }
   }

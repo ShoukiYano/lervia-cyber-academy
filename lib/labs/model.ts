@@ -30,7 +30,7 @@ export const sites: Record<string, string> = {
   login:
     "サインイン｜本人確認を認証、アクセスの可否の判定を認可と呼びます。ログイン試行の制限と多要素認証を利用します。",
   support: "お問い合わせ管理｜受付番号 T-204 / 調査中",
-  company: "企業案内｜Lervia Observatory は観測データを管理しています。",
+  company: "企業案内｜Study Observatory は観測データを管理しています。",
 };
 const short = z.string().trim().min(1).max(450);
 export const definition = z.object({

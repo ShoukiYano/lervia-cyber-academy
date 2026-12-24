@@ -644,7 +644,7 @@ export function Desktop({
                 localStorage.setItem("vl:wall", e.target.value);
               }}
             >
-              <option value={0}>Lervia</option>
+              <option value={0}>Study</option>
               <option value={1}>深海</option>
               <option value={2}>夕暮れ</option>
             </select>
@@ -781,7 +781,7 @@ export function Lab({
       method: "POST",
       headers: token
         ? { Authorization: "Bearer " + token }
-        : { "x-lervia-session": guestKey() },
+        : { "x-study-session": guestKey() },
       body: JSON.stringify({ i: id, ...data }),
     });
     if (!res.ok)
@@ -991,7 +991,7 @@ export function Lab({
                 }}
               >
                 <input
-                  placeholder="LERVIA{...}"
+                  placeholder="STUDY{...}"
                   value={flag}
                   onChange={(e) => F(e.target.value)}
                 />

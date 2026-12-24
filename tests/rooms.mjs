@@ -179,10 +179,10 @@ try {
           await term("cat lab/" + value.slice(1));
           const rows = p.locator(".xterm-rows:visible").first();
           await rows
-            .getByText(/LERVIA\{/)
+            .getByText(/STUDY\{/)
             .first()
             .waitFor();
-          value = (await rows.innerText()).match(/LERVIA\{\w+\}/)[0];
+          value = (await rows.innerText()).match(/STUDY\{\w+\}/)[0];
         }
         if (room === 1 && i === 2) {
           await root.locator("input").first().fill("wrong");

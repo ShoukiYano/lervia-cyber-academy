@@ -1,4 +1,5 @@
 ﻿"use client";
+import { Trial } from "./trial";
 import dynamic from "next/dynamic";
 import { useState, useEffect } from "react";
 import { get, set } from "idb-keyval";
@@ -153,7 +154,7 @@ function Academy() {
     window.scrollTo(0, 0);
     if (i >= 100) localStorage.setItem(user + "last", String(i));
   }
-  async function load(id: string, t = "") {
+  async function load(id: string, t: string) {
     ready(false);
     const h = (await get(id + "history")) || [];
     await readStats(id);
@@ -242,13 +243,6 @@ function Academy() {
     const section = Number(new URLSearchParams(location.search).get("section"));
     go([1, 5, 6, 8, 9, 10, 11, 12, 15].includes(section) ? section : 0);
     ready(true);
-    if (
-      !h.length &&
-      !t &&
-      !Object.values(scores).some((a) => a.earned > 0) &&
-      new URLSearchParams(location.search).get("from") !== "labs"
-    )
-      M("ようこそ");
   }
   useEffect(() => {
     if (!db || !token || !loaded || user === "guest") return;
@@ -264,14 +258,13 @@ function Academy() {
     return () => clearTimeout(timer);
   }, [loaded, token, user, history, name, theme]);
   useEffect(() => {
-    if (
-      new URLSearchParams(location.search).get("from") === "labs" &&
-      (!db || sessionStorage.getItem("vl:user") === "guest")
-    )
-      load("guest");
+    if (new URLSearchParams(location.search).get("auth") === "register") {
+      M("新規登録");
+      window.history.replaceState(null, "", "/");
+    }
     if (!db) return;
     const { data } = db.auth.onAuthStateChange((event, s) => {
-      if (event === "SIGNED_OUT") {
+      if (event === "SIGNED_OUT" || s?.user.is_anonymous) {
         K("");
         J(false);
         go(-1);
@@ -407,8 +400,10 @@ function Academy() {
   };
   return (
     <div style={{ "--blue": theme } as React.CSSProperties}>
-      {page < 0 ? (
-        <Landing go={() => load("guest")} auth={M} />
+      {page === -2 ? (
+        <Trial home={() => go(-1)} auth={M} />
+      ) : page < 0 || !token ? (
+        <Landing go={() => go(-2)} auth={M} />
       ) : (
         <>
           <header>
@@ -435,7 +430,7 @@ function Academy() {
                     "Forensic Specialist",
                     "Cyber Expert",
                     "Cyber Master",
-                    "Lervia Legend",
+                    "Study Legend",
                   ][Math.floor(lvl / 10)]
                 }
               </span>
@@ -866,23 +861,24 @@ function Academy() {
             ×
           </button>
           <h2>{modal}</h2>
-          {modal === "ようこそ" ? (
-            <>
-              <p>
-                端末で Tab を押して薄い文字を補完し、Enter
-                で実行します。右側で処理の流れを確認しましょう。
-              </p>
-              <div className="row">
-                <button onClick={() => M("")}>一覧へ</button>
-                <button className="primary" onClick={() => go(100)}>
-                  最初の任務へ
-                </button>
-              </div>
-            </>
-          ) : modal === "通知" ? (
+          {modal === "通知" ? (
             <p>{achievements.join(" ・ ") || "新しい通知はありません"}</p>
           ) : (
             <form onSubmit={auth}>
+              {modal === "新規登録" && (
+                <>
+                  <p>Linux基礎の第6問以降と仮想ラボは会員限定です。</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      E("");
+                      M("ログイン");
+                    }}
+                  >
+                    登録済みの方はログイン
+                  </button>
+                </>
+              )}
               {modal !== "新しいパスワード" && (
                 <input
                   name="email"
@@ -905,7 +901,7 @@ function Academy() {
               <button type="button" onClick={() => M("パスワード再設定")}>
                 パスワード再設定
               </button>
-              <button type="button" onClick={() => load("guest")}>
+              <button type="button" onClick={() => go(-2)}>
                 ゲスト体験
               </button>
             </form>

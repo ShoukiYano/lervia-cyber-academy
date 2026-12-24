@@ -73,9 +73,9 @@ try {
   await p.keyboard.press("Enter");
   await p.waitForTimeout(500);
   const flag = (await p.locator(".xterm-rows").innerText()).match(
-    /LERVIA\{\w+\}/,
+    /STUDY\{\w+\}/,
   )[0];
-  await p.getByPlaceholder("LERVIA{...}").fill(flag);
+  await p.getByPlaceholder("STUDY{...}").fill(flag);
   await click("FLAG 提出");
   await click("MISSION COMPLETE");
   await snap("flag");

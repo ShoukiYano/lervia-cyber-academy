@@ -1,3 +1,4 @@
+import { studyFlag } from "../branding";
 import { terminalResponse } from "./manual";
 import { traceFault } from "./duty-fleet";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -187,6 +188,8 @@ export function play(
   roomPassed = false,
   owner = "local",
 ) {
+  for (const run of Object.values(s.runs))
+    if (run.flag) run.flag = studyFlag(run.flag);
   const e = exercises.find((x) => x.id === b.id);
   let message = "",
     ok = false;
@@ -348,7 +351,7 @@ export function play(
         r.step++;
         message = "正解　" + question.why;
         if (e.kind === "Machines" && r.step === 4)
-          r.flag = "LERVIA{" + randomBytes(4).toString("hex") + "}";
+          r.flag = "STUDY{" + randomBytes(4).toString("hex") + "}";
         if (r.step === e.questions.length) {
           stop();
           message += "　" + (r.done ? "再挑戦完了" : "+" + e.xp + " XP");

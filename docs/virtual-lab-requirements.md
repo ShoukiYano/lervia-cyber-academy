@@ -1,7 +1,7 @@
-# LERVIA CYBER ACADEMY
+# STUDY CYBER ACADEMY
 # Virtual Cyber Lab 追加実装指示書
 
-現在開発しているLERVIA CYBER ACADEMYに対して、
+現在開発しているSTUDY CYBER ACADEMYに対して、
 TryHackMeやHack The Boxの体験型学習を参考とした、
 ブラウザ完結型の仮想ラボ機能を追加してください。
 
@@ -14,7 +14,7 @@ TryHackMeやHack The Boxの体験型学習を参考とした、
 タスクごとの質問・回答・正誤判定・ヒント画面
 
 これらの画像の情報構成と操作性を参考にしながら、
-LERVIA CYBER ACADEMY独自のデザインで実装してください。
+STUDY CYBER ACADEMY独自のデザインで実装してください。
 
 既存の仮想ターミナル、仮想デスクトップ、
 仮想ファイルシステム、学習進捗管理と統合してください。
@@ -70,7 +70,7 @@ TypeScriptを使用した仮想マシンシミュレーターを実装する。
 以下の3つの要素によって
 仮想ラボ環境を構築する。
 
-1. Lervia Box
+1. Study Box
 2. Lab Machine
 3. Virtual Network
 
@@ -103,7 +103,7 @@ TypeScriptを使用した仮想マシンシミュレーターを実装する。
 混在しないように設計する。
 
 ==================================================
-3. Lervia Box
+3. Study Box
 ==================================================
 
 ユーザーが直接操作する仮想マシン。
@@ -113,15 +113,15 @@ Kali Linuxをイメージした
 
 表示名称
 
-Lervia Box
+Study Box
 
 仮想OS
 
-Lervia Linux
+Study Linux
 
 ホスト名
 
-lervia
+study
 
 仮想ユーザー
 
@@ -206,7 +206,7 @@ Lab Machineは学習用シナリオに応じて
 5. 仮想ネットワーク
 ==================================================
 
-Lervia BoxとLab Machineの間に
+Study BoxとLab Machineの間に
 教材用仮想ネットワークを構築する。
 
 教材用アドレスとして以下を使用する。
@@ -226,7 +226,7 @@ Lervia BoxとLab Machineの間に
 
 接続条件
 
-Lervia Boxが起動済み
+Study Boxが起動済み
 かつ
 Lab Machineが起動済み
 かつ
@@ -276,7 +276,7 @@ Lab Machineが起動済み
 左側
 
 - デスクトップPCのイラスト
-- Lervia Box
+- Study Box
 - 説明アイコン
 - ステータス
 - 仮想IPアドレス
@@ -798,7 +798,7 @@ Webの仕組みや安全な実装を学習するための
 以下の10ルームを初期実装する。
 
 Room 01
-Welcome to Lervia Lab
+Welcome to Study Lab
 
 内容
 仮想マシンの起動と基本操作
@@ -1082,7 +1082,7 @@ src/
 タスク完了時は緑色のチェックを表示する。
 
 添付画像の情報配置を参考にしながら、
-既存のLERVIAのデザインと統一すること。
+既存のSTUDYのデザインと統一すること。
 
 ==================================================
 21. テスト項目
@@ -1192,5 +1192,5 @@ docs/virtual-lab-progress.mdに記録すること。
 タスク進捗、経験値が連動する
 実際に動作するWebアプリケーションを実装すること。
 
-既存のLERVIA CYBER ACADEMYを確認し、
+既存のSTUDY CYBER ACADEMYを確認し、
 追加実装を開始してください。

@@ -301,7 +301,7 @@ export function MachinePanel({
       </div>
       <div className="netline">
         <Network size={16} />
-        <b style={{ color: wire }}>{s.network}</b> Lervia Box　→　Virtual
+        <b style={{ color: wire }}>{s.network}</b> Study Box　→　Virtual
         Network　→　Lab Machine
       </div>
       <details>

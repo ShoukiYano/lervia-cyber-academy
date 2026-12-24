@@ -1,15 +1,7 @@
-import { read } from "../../../lib/labs/proof";
 import { rooms } from "../../../lib/labs/rooms";
 import { courseFor } from "../../../lib/v2/courses";
 import { createClient } from "@supabase/supabase-js";
-import {
-  request,
-  empty,
-  play,
-  sign,
-  verify,
-  type State,
-} from "../../../lib/v2/engine";
+import { request, empty, play, type State } from "../../../lib/v2/engine";
 const error = (message: string, status = 400) =>
   Response.json({ message }, { status });
 export async function POST(req: Request) {
@@ -18,28 +10,19 @@ export async function POST(req: Request) {
     const course = body.action === "start" ? courseFor(body.id) : null;
     const room = rooms.find((r) => r.id === course?.room);
     const token = req.headers.get("authorization")?.slice(7);
-    if (!token) {
-      const state = body.proof ? verify(body.proof, body.guest) : empty();
-      const session = room && body.roomProof ? read(body.roomProof) : null;
-      const passed = !!(
-        room &&
-        session &&
-        session.owner === "guest:" + body.guest &&
-        session.room === room.id &&
-        session.done === room.tasks.length
-      );
-      return Response.json({
-        ...play(state, body, Date.now(), passed, body.guest),
-        proof: sign(state, body.guest),
-      });
-    }
+    if (
+      !token ||
+      !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      !process.env.SUPABASE_SECRET_KEY
+    )
+      return error("ログインが必要です", 401);
     const db = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SECRET_KEY!,
       { auth: { persistSession: false } },
     );
     const user = (await db.auth.getUser(token)).data.user;
-    if (!user) return error("再ログインしてください", 401);
+    if (!user || user.is_anonymous) return error("再ログインしてください", 401);
     const table = "academy_v2";
     const { data, error: failure } = await db
       .from(table)

@@ -1,3 +1,4 @@
+import "./member-mock";
 import { test, expect } from "vitest";
 import { execute, initial, home } from "../lib/shell";
 import { pack, unpack } from "../lib/snapshots";
@@ -58,7 +59,7 @@ test("ticket scopes", async () => {
       await POST(
         new Request("http://localhost", {
           method: "POST",
-          headers: { "x-lervia-session": browser },
+          headers: { authorization: "Bearer " + browser },
           body: JSON.stringify({ i: 30, ...extra }),
         }),
       )

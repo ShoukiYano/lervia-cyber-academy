@@ -10,12 +10,12 @@ export function initial(extra: Files = {}) {
     [home]: null,
     "/tmp": null,
     "/etc": null,
-    "/etc/hostname": "lervia",
+    "/etc/hostname": "study",
   };
   for (const [k, v] of Object.entries({
     Documents: null,
     "Documents/report.txt": "Station 07 online",
-    "welcome.txt": "Welcome to LERVIA",
+    "welcome.txt": "Welcome to STUDY",
     "application.log": "INFO start\nERROR disk\nINFO ready\nERROR link\nOK end",
     "names.txt": "kai\naki\naki\nren",
     ".signal": "orbit",
@@ -45,7 +45,7 @@ export function initial(extra: Files = {}) {
           log?: string;
           services?: import("./labs/operations").Health[];
         },
-    env: { USER: "student", HOME: home, HOSTNAME: "lervia" } as Record<
+    env: { USER: "student", HOME: home, HOSTNAME: "study" } as Record<
       string,
       string
     >,
@@ -569,7 +569,7 @@ export function execute(
       case "groups":
         return "student";
       case "hostname":
-        return "lervia";
+        return "study";
       case "uname":
         return "Linux";
       case "date":
@@ -744,7 +744,7 @@ export function execute(
           if (!connected) fail("仮想ネットワークが切断されています");
           if (![target, host, "lab.test"].includes(x))
             fail("このラボの教材ホストだけを指定できます");
-          trace.push("Lervia Box → 仮想ルーター → " + host);
+          trace.push("Study Box → 仮想ルーター → " + host);
           return host + " " + target + (c === "ping" ? " time=1ms" : "");
         }
         if (x !== "lab.test" && x !== "192.0.2.8")

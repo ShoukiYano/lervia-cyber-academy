@@ -75,7 +75,7 @@ export function PracticeCase({
           />
           <input
             value={flag}
-            placeholder="LERVIA{...}"
+            placeholder="STUDY{...}"
             onChange={(e) => V(e.target.value)}
           />
           <button onClick={() => submit(false)}>FLAG 提出</button>

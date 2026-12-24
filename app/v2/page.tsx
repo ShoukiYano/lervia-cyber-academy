@@ -721,7 +721,7 @@ export default function Portal() {
       <div className="vnav">
         <button onClick={() => T(!collapsed)}>
           <Menu />
-          {collapsed ? "" : "LERVIA　/　V2"}
+          {collapsed ? "" : "STUDY　/　V2"}
         </button>
         {!collapsed && (
           <>
@@ -1107,7 +1107,7 @@ export default function Portal() {
                   complete,
                 ) && (
                   <div className="vcert">
-                    <h1>LERVIA　修了証</h1>
+                    <h1>STUDY　修了証</h1>
                     {localStorage.getItem(user + "name") || "student"}{" "}
                     様　調査基礎課程修了　
                     {day(

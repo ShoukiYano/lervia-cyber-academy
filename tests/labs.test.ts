@@ -1,3 +1,4 @@
+import "./member-mock";
 import { expect, test } from "vitest";
 import { rooms } from "../lib/labs/rooms";
 import { advance, createSession, present } from "../lib/labs/session";
@@ -94,7 +95,7 @@ for (const r of rooms.filter(
           task.type === "FLAG"
             ? Object.values(s.files)
                 .join(" ")
-                .match(/LERVIA\{\w+\}/)![0]
+                .match(/STUDY\{\w+\}/)![0]
             : task.answer,
         );
       }
@@ -137,17 +138,21 @@ test("server timer, pause, stop, resume, no completion by click", () => {
 });
 test("guest isolation, signed state and admin control", async () => {
   const guest = crypto.randomUUID();
-  const call = (args: object) =>
+  const call = (args: object, member = false) =>
     POST(
       new Request("http://localhost/api/labs", {
         method: "POST",
+        headers: member ? { authorization: "Bearer member" } : {},
         body: JSON.stringify({ guest, id: 1, ...args }),
       }),
     );
-  const { proof } = await (await call({})).json();
-  expect((await call({ proof, guest: crypto.randomUUID() })).status).toBe(403);
-  expect((await call({ proof: "abc" })).status).toBe(409);
-  expect((await call({ admin: "list" })).status).toBe(403);
+  expect((await call({})).status).toBe(401);
+  expect((await call({ proof: "abc" })).status).toBe(401);
+  expect((await call({ admin: "list" }, true)).status).toBe(403);
+  const { read, seal } = await import("../lib/labs/proof");
+  const state = createSession(rooms[0], "member", start);
+  expect(read(seal(state)).owner).toBe("member");
+  expect(() => read("abc")).toThrow();
 });
 test("無制限、復元後の権限、再挑戦で報酬が増えない", () => {
   const room = { ...rooms[6], minutes: 0 };

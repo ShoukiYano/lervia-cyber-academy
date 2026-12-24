@@ -108,7 +108,7 @@ export function replay(name: string, args: string[], report?: string) {
   if (args.length === 1)
     switch (args[0]) {
       case "--version":
-        return show("LERVIA 教材版 1.0 ・ " + tool.name);
+        return show("STUDY 教材版 1.0 ・ " + tool.name);
       case "--terms":
         return show(tool.term + "\n" + tool.read);
       case "--sample":

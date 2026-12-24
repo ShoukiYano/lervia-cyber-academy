@@ -73,7 +73,7 @@ try {
   await click("提出");
   const flag = await p
     .locator("pre")
-    .filter({ hasText: "LERVIA{" })
+    .filter({ hasText: "STUDY{" })
     .innerText();
   await p
     .getByPlaceholder(/調査報告/)
@@ -95,7 +95,7 @@ try {
   await click("CTF Arena");
   await p.locator(".vopen").first().click();
   await click("起動");
-  await input("LERVIA{/opt/app/log}");
+  await input("STUDY{/opt/app/log}");
   await wait("調査完了");
   await p.reload();
   await wait("150 XP");
@@ -145,10 +145,10 @@ try {
     await term("cat lab/welcome.txt");
     const rows = p.locator(".xterm-rows:visible").first();
     await rows
-      .getByText(/LERVIA\{/)
+      .getByText(/STUDY\{/)
       .first()
       .waitFor();
-    await submit(4, (await rows.innerText()).match(/LERVIA\{\w+\}/)[0]);
+    await submit(4, (await rows.innerText()).match(/STUDY\{\w+\}/)[0]);
     await wait("ROOM COMPLETE");
     await p.goto(base + "/v2");
     await click("Learning Paths");
@@ -211,7 +211,7 @@ try {
   await click("モジュール追加");
   await wait("計画から外す");
   await click("Rooms");
-  await wait("Welcome to Lervia Lab");
+  await wait("Welcome to Study Lab");
   await click("Web Lab");
   await click("次へ");
   await wait("名前を解決");

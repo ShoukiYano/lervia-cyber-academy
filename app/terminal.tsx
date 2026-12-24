@@ -257,13 +257,13 @@ function Raw(
                   : out,
             );
           t.writeln(
-            "\x1b[36m┌──(\x1b[32mstudent㉿lervia\x1b[36m)-[" +
+            "\x1b[36m┌──(\x1b[32mstudent㉿study\x1b[36m)-[" +
               v.cwd.replace(home, "~") +
               "]\x1b[0m",
           );
           draw();
         }
-        t.writeln("LERVIA OS  •  help でコマンド一覧を表示\n");
+        t.writeln("STUDY OS  •  help でコマンド一覧を表示\n");
         t.writeln(
           "監査教材  " +
             replayNames.length +

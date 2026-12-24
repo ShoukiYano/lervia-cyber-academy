@@ -708,7 +708,7 @@ export function RoomView({
               }}
             >
               <GripHorizontal />
-              Lervia Box
+              Study Box
             </div>
           )}
           {ready && mode === "investigate" && s.investigation && (
