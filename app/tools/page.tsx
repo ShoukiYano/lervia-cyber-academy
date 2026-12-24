@@ -71,9 +71,13 @@ function Report({
     "改善策",
     "未確認事項・再確認方法",
   ];
-  const [fields, S] = useState<string[]>(() =>
-    JSON.parse(localStorage.getItem(storage) || "[]"),
-  );
+  const [fields, S] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(storage) || "[]");
+    } catch {
+      return [];
+    }
+  });
   return (
     <div className="tl-report">
       <h3>調査報告書 ・ {mission.title}</h3>

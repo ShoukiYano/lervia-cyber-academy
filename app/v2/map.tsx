@@ -83,9 +83,14 @@ function Network({
     off: [] as number[],
     log: [] as string[],
   };
-  const [sandbox, set] = useState<Config>(() =>
-      lab ? JSON.parse(localStorage.getItem(key) || "null") || base : base,
-    ),
+  const [sandbox, set] = useState<Config>(() => {
+      if (!lab) return base;
+      try {
+        return JSON.parse(localStorage.getItem(key) || "null") || base;
+      } catch {
+        return base;
+      }
+    }),
     [i, pick] = useState(fleet?.root ?? 1),
     [err, E] = useState("");
   const cfg = lab ? sandbox : { ...base, off: region.off, log: region.log };

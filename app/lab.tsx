@@ -1,6 +1,12 @@
 import dynamic from "next/dynamic";
 import { isCTF, missionNumber } from "../lib/course";
 import { guide } from "../lib/manual";
+import {
+  readStorageJson,
+  readStorageString,
+  writeStorageJson,
+  writeStorageString,
+} from "../lib/safe-storage";
 const Diagram = dynamic(() => import("./graphs").then((m) => m.Diagram), {
   ssr: false,
 });
@@ -416,10 +422,12 @@ type Win = {
 };
 export function Desktop({
   tools = false,
+  user = "guest",
   render,
   go,
 }: {
   tools?: boolean;
+  user?: string;
   render: (n: number) => React.ReactNode;
   go: (x: number) => void;
 }) {
@@ -434,10 +442,13 @@ export function Desktop({
   const [wallpaper, paint] = useState(0),
     [alerts, notify] = useState<string[]>([]);
   const [volume, V] = useState(0);
+  const volKey = "volume:" + user,
+    wallKey = "vl:wall:" + user,
+    posKey = (n: number) => "pos:" + user + ":" + n;
   useEffect(() => {
-    V(Number(localStorage.getItem("volume") || 0));
-    paint(Number(localStorage.getItem("vl:wall") || 0));
-  }, []);
+    V(Number(readStorageString(volKey, "0")) || 0);
+    paint(Number(readStorageString(wallKey, "0")) || 0);
+  }, [volKey, wallKey]);
   function open(n: number) {
     if (volume) {
       const ctx = new AudioContext(),
@@ -467,7 +478,10 @@ export function Desktop({
         ...old,
       ].slice(0, 25),
     );
-    const pos = JSON.parse(localStorage.getItem("pos" + n) || "null");
+    const pos = readStorageJson<{ x?: number; y?: number } | null>(
+      posKey(n),
+      null,
+    );
     W([
       ...wins,
       {
@@ -582,7 +596,7 @@ export function Desktop({
             value={volume}
             onChange={(e) => {
               V(+e.target.value);
-              localStorage.setItem("volume", e.target.value);
+              writeStorageString(volKey, e.target.value);
             }}
           />
           {volume}
@@ -641,7 +655,7 @@ export function Desktop({
               value={wallpaper}
               onChange={(e) => {
                 paint(+e.target.value);
-                localStorage.setItem("vl:wall", e.target.value);
+                writeStorageString(wallKey, e.target.value);
               }}
             >
               <option value={0}>Study</option>
@@ -703,7 +717,7 @@ export function Desktop({
                   ),
                 };
                 patch(w, pos);
-                localStorage.setItem("pos" + w.n, JSON.stringify(pos));
+                writeStorageJson(posKey(w.n), pos);
               };
               const handle = e.currentTarget;
               handle.onpointerup = () => {
@@ -959,7 +973,7 @@ export function Lab({
         {msg && <button onClick={restart}>再試行</button>}
       </article>
     );
-  if (desk) return <Desktop render={render} go={go} />;
+  if (desk) return <Desktop user={user} render={render} go={go} />;
   const cmd = m?.example.split(" ")[0];
   return (
     <div className="lab">

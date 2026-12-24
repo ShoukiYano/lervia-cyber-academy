@@ -1,0 +1,120 @@
+.ma-wrap {
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+}
+.ma-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+}
+.ma-card {
+  background: #0d1828;
+  border: 1px solid #203652;
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: border-color 0.16s, transform 0.12s;
+}
+.ma-card:hover {
+  border-color: #41dfff;
+  transform: translateY(-2px);
+}
+.ma-card.active {
+  border-color: #39ff88;
+  box-shadow: 0 0 0 1px #39ff8855;
+}
+.ma-pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.5px;
+}
+.ma-diff-Easy {
+  background: #103b2a;
+  color: #48f79a;
+}
+.ma-diff-Medium {
+  background: #3d2e0c;
+  color: #ffbd48;
+}
+.ma-diff-Hard {
+  background: #461727;
+  color: #ff6684;
+}
+.ma-diff-Insane {
+  background: #2f1548;
+  color: #c58cff;
+}
+.ma-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 18px;
+  margin-top: 16px;
+}
+@media (max-width: 960px) {
+  .ma-workspace {
+    grid-template-columns: 1fr;
+  }
+}
+.ma-term {
+  background: #050b14;
+  border: 1px solid #29456a;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  min-height: 440px;
+  overflow: hidden;
+}
+.ma-term-out {
+  flex: 1;
+  padding: 14px;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-y: auto;
+  max-height: 420px;
+  white-space: pre-wrap;
+  color: #d6e9ff;
+}
+.ma-term-in {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid #1c314d;
+  background: #0b1524;
+}
+.ma-term-in input {
+  flex: 1;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 13px;
+}
+.ma-stage {
+  border: 1px solid #203652;
+  border-radius: 12px;
+  padding: 16px;
+  background: #0d1828;
+  margin-bottom: 14px;
+}
+.ma-stage.solved {
+  border-color: #2f855a;
+  background: #0b221a;
+}
+.ma-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: #0f2036;
+  border: 1px solid #2b4a70;
+  margin-bottom: 16px;
+}

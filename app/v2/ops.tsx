@@ -76,9 +76,13 @@ export function Operations({
 }
 type Link = { a: number; b: number; memo: string };
 export function Board({ data, storage }: { data: string[]; storage: string }) {
-  const [links, L] = useState<Link[]>(() =>
-    JSON.parse(localStorage.getItem(storage) || "[]"),
-  );
+  const [links, L] = useState<Link[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(storage) || "[]");
+    } catch {
+      return [];
+    }
+  });
   function save(next: Link[]) {
     localStorage.setItem(storage, JSON.stringify(next));
     L(next);

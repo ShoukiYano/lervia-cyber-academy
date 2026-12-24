@@ -121,7 +121,7 @@ import { guide } from "../lib/manual";
 const Mastery = dynamic(() => import("./graphs").then((m) => m.Mastery), {
   ssr: false,
 });
-import { Activity, readStats, useStats } from "./activity";
+import { Activity, readStats, resetStats, useStats } from "./activity";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 export default function Page() {
   const [client] = useState(() => new QueryClient());
@@ -175,6 +175,25 @@ function Academy() {
     setShowPassword(false);
     setPendingEmail("");
   }
+  function clearUserState() {
+    K("");
+    J(false);
+    U("guest");
+    setUserEmail("");
+    H([]);
+    updateLabHistory([]);
+    updateLabXP(0);
+    setV2XP(0);
+    N("student");
+    T("#268bff");
+    resetStats();
+    try {
+      sessionStorage.removeItem("academy:sid");
+    } catch {
+      // Ignore storage access errors
+    }
+    go(-1);
+  }
   function go(i: number) {
     Q("");
     P(i);
@@ -212,6 +231,27 @@ function Academy() {
     T(localStorage.getItem(id + "theme") || "#268bff");
     J(false);
     if (t && db) {
+      try {
+        const sid = sessionStorage.getItem("academy:sid") || undefined;
+        const sres = await fetch("/api/session", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + t,
+          },
+          body: JSON.stringify(sid ? { sessionId: sid } : {}),
+        });
+        const sjson = await sres.json().catch(() => ({}));
+        if (sres.status === 401 && sjson.revoked) {
+          sessionStorage.removeItem("academy:sid");
+          await db.auth.signOut().catch(() => null);
+          return;
+        }
+        if (sjson.sessionId)
+          sessionStorage.setItem("academy:sid", sjson.sessionId);
+      } catch {
+        // Non-blocking session tracking
+      }
       try {
         const { scores } = await (await import("./labs/client")).catalog(id);
         updateLabXP(
@@ -298,10 +338,7 @@ function Academy() {
     if (!db) return;
     const { data } = db.auth.onAuthStateChange((event, s) => {
       if (event === "SIGNED_OUT" || s?.user.is_anonymous) {
-        K("");
-        J(false);
-        setUserEmail("");
-        go(-1);
+        clearUserState();
       } else if (event === "PASSWORD_RECOVERY") openModal("新しいパスワード");
       else if (s && event === "TOKEN_REFRESHED") K(s.access_token);
       else if (s)
@@ -601,6 +638,13 @@ function Academy() {
                 </button>
                 <button
                   className="active"
+                  onClick={() => location.assign("/machines")}
+                >
+                  <Flag />
+                  実践マシン (30)
+                </button>
+                <button
+                  className="active"
                   onClick={() => location.assign("/labs")}
                 >
                   <Monitor />
@@ -638,8 +682,7 @@ function Academy() {
                 <button
                   onClick={async () => {
                     if (token) await db?.auth.signOut();
-                    K("");
-                    go(-1);
+                    clearUserState();
                   }}
                 >
                   <LogOut />
@@ -938,12 +981,7 @@ function Academy() {
                       db={db}
                       email={userEmail}
                       token={token}
-                      onSignedOut={() => {
-                        K("");
-                        J(false);
-                        setUserEmail("");
-                        go(-1);
-                      }}
+                      onSignedOut={clearUserState}
                     />
                   </>
                 )}

@@ -16,9 +16,13 @@ export default function Planner({
   launch: (id: string) => void;
 }) {
   const key = "v2:plan:" + user;
-  const [plan, P] = useState<Module[]>(() =>
-    JSON.parse(localStorage.getItem(key) || "[]"),
-  );
+  const [plan, P] = useState<Module[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key) || "[]");
+    } catch {
+      return [];
+    }
+  });
   const choices = [
     ...(rooms?.rooms ?? []),
     ...items.filter((x) => x.kind !== "Certification"),

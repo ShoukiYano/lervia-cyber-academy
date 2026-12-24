@@ -21,8 +21,11 @@ const blank: Stats = {
   failed: {},
 };
 export const useStats = create<Stats>(() => blank);
+export function resetStats() {
+  useStats.setState({ ...blank, failed: {} });
+}
 export async function readStats(user: string) {
-  useStats.setState((await get(user + "stats")) || blank);
+  useStats.setState((await get(user + "stats")) || { ...blank, failed: {} });
 }
 export function record(
   user: string,

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { get, set } from "idb-keyval";
+import { readStorageJson, writeStorageJson } from "../../lib/safe-storage";
 import {
   Server,
   Star,
@@ -154,7 +155,7 @@ function Creator({ user }: { user: string }) {
   const key = "v2:drafts:" + user;
   const [versions, setVersions] = useState<
     { at: number; data: import("../../lib/exercise").Exercise }[]
-  >(() => JSON.parse(localStorage.getItem(key) || "[]"));
+  >(() => readStorageJson(key, []));
   const [selected, select] = useState(0);
   return (
     <>
@@ -177,7 +178,7 @@ function Creator({ user }: { user: string }) {
         value={versions[selected]?.data}
         save={(data) => {
           const next = [{ at: Date.now(), data }, ...versions].slice(0, 20);
-          localStorage.setItem(key, JSON.stringify(next));
+          writeStorageJson(key, next);
           setVersions(next);
           select(0);
         }}
@@ -210,8 +211,8 @@ export default function Portal() {
     account()
       .then(async (u) => {
         U(u);
-        H(JSON.parse(localStorage.getItem("stars" + u) || "[]"));
-        L(JSON.parse(localStorage.getItem("recent" + u) || "[]"));
+        H(readStorageJson("stars" + u, []));
+        L(readStorageJson("recent" + u, []));
         const data = await call(u);
         I(data.items!);
         V(data);

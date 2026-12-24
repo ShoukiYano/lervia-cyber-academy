@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { readStorageJson, writeStorageJson } from "../../lib/safe-storage";
 const library =
   `作業ディレクトリ|Linux|相対パスを解決する基準です。|現在地 → 相対パス → 保存場所|ジョブの起動場所が変わると同名のファイルでも保存先が変わります。pwd で現在地を確認します。|Genesis
 ドットファイル|Linux|名前がドットで始まるファイルです。|ls → 通常表示 / ls -a → 全件|設定ファイルの混入を確認します。非表示の属性にアクセス制御の効果はありません。|Phantom
@@ -20,9 +21,7 @@ export default function Knowledge({
   launch: (id: string) => void;
 }) {
   const key = "v2:kb:" + user,
-    [marks, M] = useState<string[]>(() =>
-      JSON.parse(localStorage.getItem(key) || "[]"),
-    ),
+    [marks, M] = useState<string[]>(() => readStorageJson(key, [])),
     [query, Q] = useState(""),
     [star, S] = useState(false);
   function toggle(id: string) {
@@ -30,7 +29,7 @@ export default function Knowledge({
       ? marks.filter((x) => x !== id)
       : [...marks, id];
     M(next);
-    localStorage.setItem(key, JSON.stringify(next));
+    writeStorageJson(key, next);
   }
   const results = library.filter(
     (v) =>
