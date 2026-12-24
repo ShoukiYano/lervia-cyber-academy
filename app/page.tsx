@@ -612,6 +612,15 @@ function Academy() {
                 >
                   Tools Lab
                 </button>
+                {admin && (
+                  <button
+                    className="ghost"
+                    onClick={() => location.assign("/admin")}
+                  >
+                    <Shield />
+                    管理者画面
+                  </button>
+                )}
                 {pages.map((a, i) => {
                   if (i === 17 && !token) return null;
                   const Icon = icons[i];
