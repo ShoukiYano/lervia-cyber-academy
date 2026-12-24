@@ -11,6 +11,13 @@ import { advance, createSession, present } from "../../../lib/labs/session";
 import { rooms } from "../../../lib/labs/rooms";
 import { seal, read } from "../../../lib/labs/proof";
 import { handover } from "../../../lib/labs/voyage";
+import {
+  checkRateLimit,
+  clientIp,
+  extractBearerToken,
+  isAllowedOrigin,
+  readJsonBody,
+} from "../../../lib/server-security";
 const request = z.object({
   guest: z.string().uuid(),
   id: z.number().int().positive().optional(),
@@ -51,21 +58,30 @@ const request = z.object({
 const error = (message: string, status = 400) =>
   Response.json({ message }, { status });
 export async function POST(req: Request) {
-  if (Number(req.headers.get("content-length")) > 1900000)
-    return error("入力上限", 413);
-  const parsed = request.safeParse(await req.json().catch(() => null));
+  if (!isAllowedOrigin(req)) return error("不正な送信元です。", 403);
+  if (checkRateLimit("labs:ip:" + clientIp(req), 240))
+    return error("リクエストが多すぎます。しばらく待ってください。", 429);
+  const raw = await readJsonBody(req, 1900000);
+  if (!raw.ok)
+    return error(
+      raw.status === 413 ? "入力上限" : "教材または入力の形式を確認してください。",
+      raw.status,
+    );
+  const parsed = request.safeParse(raw.data);
   if (!parsed.success) return error("教材または入力の形式を確認してください。");
   const body = parsed.data,
     now = Date.now();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
     secret = process.env.SUPABASE_SECRET_KEY,
-    token = req.headers.get("authorization")?.slice(7);
+    token = extractBearerToken(req);
   const db =
     token && url && secret
       ? createClient(url, secret, { auth: { persistSession: false } })
       : null;
   const user = db && token ? (await db.auth.getUser(token)).data.user : null;
   if (!user || user.is_anonymous) return error("認証を確認してください。", 401);
+  if (checkRateLimit("labs:user:" + user.id, 180))
+    return error("操作が集中しています。少し待ってから再試行してください。", 429);
   const owner = user.id;
   let admin = false,
     catalog: Room[] = rooms;

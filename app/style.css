@@ -230,6 +230,68 @@ nav button {
 .error {
   color: #ff6684;
 }
+a {
+  color: var(--cyan);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.danger {
+  background: #4f1624;
+  color: #ffd7df;
+  border-color: #b43652;
+}
+.danger:hover {
+  background: #6c1e31;
+  color: #ffffff;
+  border-color: #ff6684;
+}
+.pw-field {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.pw-field input {
+  flex: 1;
+  min-width: 0;
+}
+.consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.consent input {
+  width: auto;
+  margin-top: 3px;
+  padding: 0;
+}
+.strength {
+  display: grid;
+  gap: 4px;
+}
+.strength[data-score="1"] progress {
+  accent-color: #ff6684;
+}
+.strength[data-score="2"] progress {
+  accent-color: #ffb020;
+}
+.strength[data-score="3"] progress {
+  accent-color: #39ff88;
+}
+.legal {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 40px 24px 64px;
+}
+.legal ul {
+  padding-left: 20px;
+  color: #c5d7ee;
+}
+.legal li {
+  margin: 6px 0;
+}
 .blink {
   animation: blink 1s steps(2) infinite;
 }

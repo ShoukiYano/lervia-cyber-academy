@@ -27,7 +27,20 @@ import {
   Book,
   CheckCircle,
   LogOut,
+  Eye,
+  EyeOff,
 } from "lucide-react";
+import { AccountSecurity } from "./account-security";
+import {
+  DISPLAY_NAME_MAX,
+  evaluatePassword,
+  mapAuthError,
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  sanitizeDisplayName,
+  validateEmail,
+  validatePassword,
+} from "../lib/auth-validation";
 import { Landing, Brand, Wall } from "./home";
 import { Skills } from "./skills";
 const Library = dynamic(() => import("./admin").then((m) => m.Library), {
@@ -127,6 +140,10 @@ function PracticeTools() {
     </details>
   );
 }
+function displayName(value: unknown) {
+  return sanitizeDisplayName(value);
+}
+
 function Academy() {
   const stats = useStats.getState();
   const [v2XP, setV2XP] = useState(0);
@@ -136,6 +153,11 @@ function Academy() {
   const [labXP, updateLabXP] = useState(0);
   const [loaded, ready] = useState(false);
   const [admin, J] = useState(false);
+  const [userEmail, setUserEmail] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [pwDraft, setPwDraft] = useState("");
+  const [pendingEmail, setPendingEmail] = useState("");
   const [page, P] = useState(-1),
     [modal, M] = useState(""),
     [msg, E] = useState(""),
@@ -146,6 +168,13 @@ function Academy() {
     [theme, T] = useState("#268bff"),
     [name, N] = useState("student"),
     [rank, R] = useState<{ owner: string; total: number }[]>([]);
+  function openModal(nextModal: string) {
+    M(nextModal);
+    E("");
+    setPwDraft("");
+    setShowPassword(false);
+    setPendingEmail("");
+  }
   function go(i: number) {
     Q("");
     P(i);
@@ -154,7 +183,7 @@ function Academy() {
     window.scrollTo(0, 0);
     if (i >= 100) localStorage.setItem(user + "last", String(i));
   }
-  async function load(id: string, t: string) {
+  async function load(id: string, t: string, registeredName: unknown) {
     ready(false);
     const h = (await get(id + "history")) || [];
     await readStats(id);
@@ -175,7 +204,11 @@ function Academy() {
     updateLabXP(Object.values(scores).reduce((sum, a) => sum + a.earned, 0));
     U(id);
     K(t);
-    N(localStorage.getItem(id + "name") || "student");
+    const initialName =
+      displayName(localStorage.getItem(id + "name")) ||
+      displayName(registeredName) ||
+      "student";
+    N(initialName);
     T(localStorage.getItem(id + "theme") || "#268bff");
     J(false);
     if (t && db) {
@@ -194,7 +227,7 @@ function Academy() {
         .maybeSingle();
       const cloud = settings.safeParse(remote.data?.data);
       if (cloud.success) {
-        N(cloud.data.name);
+        N(displayName(cloud.data.name) || initialName);
         T(cloud.data.theme);
       }
       const profile = await db
@@ -267,10 +300,15 @@ function Academy() {
       if (event === "SIGNED_OUT" || s?.user.is_anonymous) {
         K("");
         J(false);
+        setUserEmail("");
         go(-1);
-      } else if (event === "PASSWORD_RECOVERY") M("新しいパスワード");
+      } else if (event === "PASSWORD_RECOVERY") openModal("新しいパスワード");
       else if (s && event === "TOKEN_REFRESHED") K(s.access_token);
-      else if (s) setTimeout(() => load(s.user.id, s.access_token), 0);
+      else if (s)
+        setTimeout(() => {
+          setUserEmail(s.user.email || "");
+          load(s.user.id, s.access_token, s.user.user_metadata?.display_name);
+        }, 0);
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -380,30 +418,107 @@ function Academy() {
       ][i],
   );
   const lab = page === 1 || page === 5 || page >= 100;
+  const strength = evaluatePassword(pwDraft);
   const auth = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (authBusy) return;
+    const f = new FormData(e.currentTarget);
+    const nickname = displayName(f.get("display_name"));
+    const email = String(f.get("email") || "").trim().toLowerCase();
+    const password = String(f.get("password") || "");
+    const passwordConfirm = String(f.get("password_confirm") || "");
+    const agreed = f.get("terms") === "on";
+
+    if (modal === "新規登録") {
+      if (!nickname)
+        return E(
+          "表示名を1〜50文字で入力してください。空白だけの名前は使えません。",
+        );
+      const emailErr = validateEmail(email);
+      if (emailErr) return E(emailErr);
+      const pwErr = validatePassword(password, passwordConfirm);
+      if (pwErr) return E(pwErr);
+      if (!agreed)
+        return E("利用規約とプライバシーポリシーに同意してください。");
+    } else if (modal === "ログイン") {
+      const emailErr = validateEmail(email);
+      if (emailErr) return E(emailErr);
+      if (!password) return E("パスワードを入力してください。");
+    } else if (modal === "新しいパスワード") {
+      const pwErr = validatePassword(password, passwordConfirm);
+      if (pwErr) return E(pwErr);
+    } else if (modal === "パスワード再設定") {
+      const emailErr = validateEmail(email);
+      if (emailErr) return E(emailErr);
+    }
+
     if (!db) return E("Supabase 未設定です。ゲスト体験をご利用ください。");
-    const f = new FormData(e.currentTarget),
-      email = String(f.get("email")),
-      password = String(f.get("password"));
-    const { error } =
-      modal === "ログイン"
-        ? await db.auth.signInWithPassword({ email, password })
-        : modal === "新規登録"
-          ? await db.auth.signUp({ email, password })
-          : modal === "新しいパスワード"
-            ? await db.auth.updateUser({ password })
-            : await db.auth.resetPasswordForEmail(email, {
-                redirectTo: location.origin,
-              });
-    E(error?.message || "受付完了。メールをご確認ください。");
+    setAuthBusy(true);
+    E("");
+    try {
+      if (modal === "ログイン") {
+        const { error } = await db.auth.signInWithPassword({ email, password });
+        if (error) E(mapAuthError("login", error));
+      } else if (modal === "新規登録") {
+        const { data, error } = await db.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { display_name: nickname },
+            emailRedirectTo: location.origin,
+          },
+        });
+        if (error) {
+          E(mapAuthError("signup", error));
+        } else if (!data.session) {
+          setPendingEmail(email);
+          E("確認メールを送信しました。メール内のリンクから登録を完了してください。");
+        }
+      } else if (modal === "新しいパスワード") {
+        const { error } = await db.auth.updateUser({ password });
+        if (error) E(mapAuthError("update_password", error));
+        else {
+          E("パスワードを更新しました。");
+          setPwDraft("");
+        }
+      } else {
+        const { error } = await db.auth.resetPasswordForEmail(email, {
+          redirectTo: location.origin,
+        });
+        E(
+          error
+            ? mapAuthError("reset", error)
+            : "入力されたメールアドレス宛に再設定手順を送信しました（登録済みの場合）。",
+        );
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+  const resendConfirmation = async () => {
+    if (!db || !pendingEmail || authBusy) return;
+    setAuthBusy(true);
+    try {
+      const { error } = await db.auth.resend({
+        type: "signup",
+        email: pendingEmail,
+        options: { emailRedirectTo: location.origin },
+      });
+      E(
+        error
+          ? mapAuthError("resend", error)
+          : "確認メールを再送しました。受信トレイまたは迷惑メールフォルダをご確認ください。",
+      );
+    } finally {
+      setAuthBusy(false);
+    }
   };
   return (
     <div style={{ "--blue": theme } as React.CSSProperties}>
       {page === -2 ? (
-        <Trial home={() => go(-1)} auth={M} />
+        <Trial home={() => go(-1)} auth={openModal} />
       ) : page < 0 || !token ? (
-        <Landing go={() => go(-2)} auth={M} />
+        <Landing go={() => go(-2)} auth={openModal} />
       ) : (
         <>
           <header>
@@ -446,9 +561,23 @@ function Academy() {
             <button onClick={() => M("通知")}>
               <Bell />
             </button>
-            <button onClick={() => go(16)}>
+            <button
+              onClick={() => go(16)}
+              title={name}
+              aria-label={"プロフィール " + name}
+            >
               <User />
-              <span className="hide">{name}</span>
+              <span
+                className="hide"
+                style={{
+                  maxWidth: "16vw",
+                  overflow: "hidden",
+                  whiteSpace: "nowrap",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {name}
+              </span>
             </button>
           </header>
           {lab ? (
@@ -786,20 +915,35 @@ function Academy() {
                     ? weak.map(row)
                     : "ヒントを使ってクリアした課題がここに表示されます。")}
                 {page === 12 && token && db && (
-                  <Archive
-                    db={db}
-                    user={user}
-                    value={{ name, theme, history: history.slice(0, 500) }}
-                    restore={(s) => {
-                      N(s.name);
-                      T(s.theme);
-                    }}
-                  />
+                  <>
+                    <Archive
+                      db={db}
+                      user={user}
+                      value={{ name, theme, history: history.slice(0, 500) }}
+                      restore={(s) => {
+                        N(s.name);
+                        T(s.theme);
+                      }}
+                    />
+                    <AccountSecurity
+                      db={db}
+                      email={userEmail}
+                      token={token}
+                      onSignedOut={() => {
+                        K("");
+                        J(false);
+                        setUserEmail("");
+                        go(-1);
+                      }}
+                    />
+                  </>
                 )}
                 {[12, 16].includes(page) && (
                   <article>
                     <h3>表示名</h3>
                     <input
+                      aria-label="表示名"
+                      maxLength={50}
                       value={name}
                       onChange={(e) => {
                         N(e.target.value.slice(0, 50));
@@ -849,14 +993,12 @@ function Academy() {
           ref={(d) => {
             if (d && !d.open) d.showModal();
           }}
-          onCancel={() => M("")}
+          onCancel={() => openModal("")}
         >
           <button
             className="push"
-            onClick={() => {
-              M("");
-              E("");
-            }}
+            aria-label="閉じる"
+            onClick={() => openModal("")}
           >
             ×
           </button>
@@ -864,43 +1006,154 @@ function Academy() {
           {modal === "通知" ? (
             <p>{achievements.join(" ・ ") || "新しい通知はありません"}</p>
           ) : (
-            <form onSubmit={auth}>
+            <form onSubmit={auth} noValidate={false}>
               {modal === "新規登録" && (
                 <>
                   <p>Linux基礎の第6問以降と仮想ラボは会員限定です。</p>
                   <button
                     type="button"
-                    onClick={() => {
-                      E("");
-                      M("ログイン");
-                    }}
+                    onClick={() => openModal("ログイン")}
                   >
                     登録済みの方はログイン
                   </button>
+                  <label htmlFor="signup-name">
+                    表示名（必須・{DISPLAY_NAME_MAX}文字以内）
+                  </label>
+                  <input
+                    id="signup-name"
+                    name="display_name"
+                    autoComplete="nickname"
+                    required
+                    maxLength={DISPLAY_NAME_MAX}
+                    placeholder="ニックネームを入力"
+                  />
                 </>
               )}
+              {modal === "ログイン" && (
+                <button
+                  type="button"
+                  onClick={() => openModal("新規登録")}
+                >
+                  初めての方は新規登録
+                </button>
+              )}
               {modal !== "新しいパスワード" && (
-                <input
-                  name="email"
-                  type="email"
-                  required
-                  placeholder="メールアドレス"
-                />
+                <>
+                  <label htmlFor="auth-email">メールアドレス</label>
+                  <input
+                    id="auth-email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    maxLength={254}
+                    placeholder="you@example.com"
+                  />
+                </>
               )}
               {modal !== "パスワード再設定" && (
-                <input
-                  name="password"
-                  type="password"
-                  required
-                  minLength={8}
-                  placeholder="パスワード（8文字以上）"
-                />
+                <>
+                  <label htmlFor="auth-password">
+                    パスワード（英字・数字を含む{PASSWORD_MIN}文字以上）
+                  </label>
+                  <div className="pw-field">
+                    <input
+                      id="auth-password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete={
+                        modal === "ログイン"
+                          ? "current-password"
+                          : "new-password"
+                      }
+                      required
+                      minLength={PASSWORD_MIN}
+                      maxLength={PASSWORD_MAX}
+                      value={pwDraft}
+                      onChange={(e) => setPwDraft(e.target.value)}
+                      placeholder="パスワード（8文字以上・英数字混在）"
+                    />
+                    <button
+                      type="button"
+                      className="ghost"
+                      aria-label={
+                        showPassword ? "パスワードを隠す" : "パスワードを表示"
+                      }
+                      onClick={() => setShowPassword((v) => !v)}
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </>
               )}
-              <button className="primary">{modal}</button>
-              <p>{msg}</p>
-              <button type="button" onClick={() => M("パスワード再設定")}>
-                パスワード再設定
+              {(modal === "新規登録" || modal === "新しいパスワード") && (
+                <>
+                  {pwDraft && (
+                    <div className="strength" data-score={strength.score}>
+                      <progress max={3} value={strength.score} />
+                      <small>
+                        パスワード強度: {strength.label}（
+                        {strength.checks.length ? "✓8文字以上" : "8文字以上"}{" "}
+                        / {strength.checks.letter ? "✓英字" : "英字"} /{" "}
+                        {strength.checks.number ? "✓数字" : "数字"}）
+                      </small>
+                    </div>
+                  )}
+                  <label htmlFor="auth-password-confirm">
+                    パスワード（確認）
+                  </label>
+                  <input
+                    id="auth-password-confirm"
+                    name="password_confirm"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    required
+                    minLength={PASSWORD_MIN}
+                    maxLength={PASSWORD_MAX}
+                    placeholder="確認のためもう一度入力"
+                  />
+                </>
+              )}
+              {modal === "新規登録" && (
+                <label className="consent">
+                  <input type="checkbox" name="terms" required />
+                  <span>
+                    <a href="/terms" target="_blank" rel="noopener noreferrer">
+                      利用規約
+                    </a>
+                    および
+                    <a
+                      href="/privacy"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      プライバシーポリシー
+                    </a>
+                    （教育目的・外部攻撃禁止・実情報入力禁止）に同意します
+                  </span>
+                </label>
+              )}
+              <button className="primary" disabled={authBusy}>
+                {authBusy ? "送信中..." : modal}
               </button>
+              <p role="status">{msg}</p>
+              {pendingEmail && modal === "新規登録" && (
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={resendConfirmation}
+                >
+                  確認メールを再送
+                </button>
+              )}
+              {modal !== "パスワード再設定" && modal !== "新しいパスワード" && (
+                <button
+                  type="button"
+                  onClick={() => openModal("パスワード再設定")}
+                >
+                  パスワード再設定
+                </button>
+              )}
               <button type="button" onClick={() => go(-2)}>
                 ゲスト体験
               </button>

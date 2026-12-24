@@ -9,6 +9,13 @@ import {
 } from "../../../lib/tool-missions";
 import { emptyProgress, grade, type Progress } from "../../../lib/tool-state";
 import { toolkit, lookup } from "../../../lib/toolkit";
+import {
+  checkRateLimit,
+  clientIp,
+  extractBearerToken,
+  isAllowedOrigin,
+  readJsonBody,
+} from "../../../lib/server-security";
 const prose = z.string().trim().min(1).max(1200);
 const profileSchema = z.object({
   id: z.string().refine((id) => !!lookup(id)),
@@ -31,10 +38,19 @@ const schema = z.object({
 const error = (message: string, status = 400) =>
   Response.json({ message }, { status });
 export async function POST(req: Request) {
-  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!isAllowedOrigin(req)) return error("不正な送信元です", 403);
+  if (checkRateLimit("tools:ip:" + clientIp(req), 180))
+    return error("リクエストが多すぎます。しばらく待ってください", 429);
+  const raw = await readJsonBody(req, 131072);
+  if (!raw.ok)
+    return error(
+      raw.status === 413 ? "入力サイズが上限を超えています" : "入力項目を確認してください",
+      raw.status,
+    );
+  const parsed = schema.safeParse(raw.data);
   if (!parsed.success) return error("入力項目を確認してください");
   const { id, answer, review, save, edit, profile } = parsed.data;
-  const token = req.headers.get("authorization")?.slice(7),
+  const token = extractBearerToken(req),
     url = process.env.NEXT_PUBLIC_SUPABASE_URL,
     key = process.env.SUPABASE_SECRET_KEY;
   const db =
@@ -44,6 +60,8 @@ export async function POST(req: Request) {
   const user = db && token ? (await db.auth.getUser(token)).data.user : null;
   const owner = user?.id;
   if (!owner || user?.is_anonymous) return error("再ログインしてください", 401);
+  if (checkRateLimit("tools:user:" + owner, 120))
+    return error("操作が集中しています。少し待ってから再試行してください", 429);
   const admin = !!(
     db &&
     owner &&

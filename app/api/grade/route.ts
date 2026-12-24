@@ -4,26 +4,24 @@ import { createHmac, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { initial, execute } from "../../../lib/shell";
 import { all, isCTF, passed, xp } from "../../../lib/course";
+import {
+  checkRateLimit,
+  clientIp,
+  extractBearerToken,
+  isAllowedOrigin,
+  readJsonBody,
+  safeEqual,
+} from "../../../lib/server-security";
 const key = process.env.SUPABASE_SECRET_KEY || randomUUID();
 const sign = (s: string) => createHmac("sha256", key).update(s).digest("hex");
-const buckets = new Map<string, { until: number; count: number }>();
-function limited(key: string, max: number) {
-  const now = Date.now(),
-    bucket = buckets.get(key);
-  if (bucket && bucket.until > now) return ++bucket.count > max;
-  if (buckets.size > 4096) {
-    for (const [k, v] of buckets) if (v.until <= now) buckets.delete(k);
-    if (buckets.size > 4096) return true;
-  }
-  buckets.set(key, { until: now + 60000, count: 1 });
-  return false;
-}
 export async function POST(req: Request) {
-  if (Number(req.headers.get("content-length")) > 65536)
-    return Response.json({ ok: false }, { status: 413 });
-  const ip = req.headers.get("x-real-ip") || "local";
-  if (limited("ip:" + ip, 240))
+  if (!isAllowedOrigin(req))
+    return Response.json({ ok: false }, { status: 403 });
+  const ip = clientIp(req);
+  if (checkRateLimit("grade:ip:" + ip, 240))
     return Response.json({ ok: false }, { status: 429 });
+  const raw = await readJsonBody(req, 65536);
+  if (!raw.ok) return Response.json({ ok: false }, { status: raw.status });
   const data = z
     .object({
       i: z
@@ -36,13 +34,13 @@ export async function POST(req: Request) {
       ticket: z.string().max(128).optional(),
       flag: z.string().max(128).optional(),
     })
-    .safeParse(await req.json().catch(() => null));
+    .safeParse(raw.data);
   if (!data.success) return Response.json({ ok: false }, { status: 400 });
   const { i, lines = [], ticket, flag } = data.data;
   let ok = false;
   const secret = process.env.SUPABASE_SECRET_KEY,
     url = process.env.NEXT_PUBLIC_SUPABASE_URL,
-    token = req.headers.get("authorization")?.slice(7);
+    token = extractBearerToken(req);
   const db = token && secret && url ? createClient(url, secret) : null;
   const user = db && token ? (await db.auth.getUser(token)).data.user : null;
   if ((token && !user) || user?.is_anonymous)
@@ -56,7 +54,7 @@ export async function POST(req: Request) {
     return Response.json({ ok: passed(i, result), out: result.out });
   }
   const subject = (data.data.practice ? "practice:" : "rank:") + user.id;
-  if (limited(subject, 90))
+  if (checkRateLimit("grade:" + subject, 90))
     return Response.json({ ok: false }, { status: 429 });
   if (isCTF(i)) {
     const stamp = ticket?.split(".")[0] || String(Date.now()),
@@ -93,11 +91,14 @@ export async function POST(req: Request) {
         ticket: stamp + "." + sign(id),
       });
     }
+    const stampNum = Number(stamp);
     ok =
-      ticket === stamp + "." + sign(id) &&
-      Number(stamp) <= Date.now() &&
-      Date.now() - Number(stamp) < 900000 &&
-      flag === answer;
+      Number.isFinite(stampNum) &&
+      safeEqual(ticket, stamp + "." + sign(id)) &&
+      stampNum <= Date.now() &&
+      Date.now() - stampNum < 900000 &&
+      typeof flag === "string" &&
+      safeEqual(flag, answer);
   } else {
     let v = initial();
     for (const l of lines) {

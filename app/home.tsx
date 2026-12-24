@@ -166,6 +166,13 @@ export function Landing({
           ))}
         </div>
       </section>
+      <footer className="strip row wrap">
+        <small>STUDY CYBER ACADEMY — 教育用サイバーセキュリティ演習環境</small>
+        <div className="push row wrap">
+          <a href="/terms">利用規約</a>
+          <a href="/privacy">プライバシーポリシー</a>
+        </div>
+      </footer>
     </>
   );
 }
