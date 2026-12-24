@@ -1,0 +1,66 @@
+.dispatch {
+  line-height: 1.65;
+}
+.cyber .dispatch button {
+  white-space: normal;
+  text-align: left;
+  font-size: 13px;
+}
+.dispatch .dispatch-alert {
+  background: #102d40;
+  color: #89eaf0;
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+.dispatch-alert progress {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+}
+.dispatch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 12px 0;
+}
+.dispatch-actions svg {
+  width: 15px;
+  flex: none;
+}
+.dispatch-update {
+  border-radius: 6px;
+  padding: 10px 14px;
+  background: #332d29;
+  color: #ffd489;
+  margin-top: 12px;
+}
+.dispatch-feed {
+  padding: 10px 14px;
+  border-left: 3px solid #46d9ec;
+  background: #0e1c2d;
+  color: #acbfd8;
+  font-size: 13px;
+  margin: 14px 0;
+}
+.dispatch-feed div:first-child {
+  color: #fff;
+}
+.dispatch summary {
+  cursor: pointer;
+  color: #75ebdc;
+}
+.dispatch details {
+  margin: 14px 0;
+}
+.cyber .dispatch > button {
+  width: 100%;
+  margin-top: 6px;
+  justify-content: flex-start;
+}
+.cyber .dispatch > button.lime {
+  justify-content: center;
+  margin-top: 14px;
+}
+.dispatch details b {
+  color: #75cce9;
+}

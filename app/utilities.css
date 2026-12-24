@@ -1,0 +1,63 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source("./");
+body {
+  font-family: "Inter Variable", "Noto Sans JP Variable", sans-serif;
+}
+code,
+pre,
+.tag {
+  font-family: "JetBrains Mono Variable", "Noto Sans JP Variable", monospace;
+}
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+}
+.month button {
+  padding: 4px 0;
+  min-width: 0;
+  font-size: 13px;
+}
+.month .learned {
+  background: #115849;
+  color: #82ffd7;
+}
+.month button[aria-pressed="true"] {
+  outline: 1px solid var(--cyan);
+}
+.desk nav {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  height: 58px;
+}
+.desk nav > * {
+  flex: none;
+}
+.win .bar {
+  flex-wrap: nowrap;
+}
+.win .bar button {
+  padding: 2px 5px;
+}
+@media (max-width: 600px) {
+  .win .bar {
+    gap: 2px;
+    font-size: 11px;
+    padding: 4px;
+  }
+  .win .bar button {
+    padding: 2px;
+  }
+  .lab .middle {
+    min-width: 0;
+  }
+  .rowcard {
+    overflow-wrap: anywhere;
+  }
+  .side {
+    max-width: 100%;
+  }
+}

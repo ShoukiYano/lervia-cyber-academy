@@ -1,0 +1,106 @@
+.op-desk {
+  padding: 14px 0;
+  color: #c6d7eb;
+  overflow-wrap: anywhere;
+}
+.op-desk b svg {
+  display: inline;
+  vertical-align: middle;
+  color: #54dbea;
+}
+.op-desk .op-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+}
+.op-tiles > div,
+.op-service {
+  background: #0a1728;
+  border: 1px solid #30455f;
+  padding: 10px;
+  border-radius: 9px;
+}
+.op-tiles strong {
+  display: block;
+  color: #eff7ff;
+  font: 600 clamp(14px, 1.3vw, 21px) monospace;
+  margin-top: 4px;
+}
+.op-service {
+  color: #59e3bf;
+  margin-bottom: 6px;
+}
+.op-service.op-error {
+  color: #ff8995;
+  border-color: #873846;
+}
+.op-service.op-warn {
+  color: #ffcd73;
+}
+.op-service code {
+  color: inherit;
+  font-size: 12px;
+}
+.op-track {
+  height: 4px;
+  margin: 8px 0;
+  background: #1b324a;
+}
+.op-track i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transition: width 0.45s ease;
+}
+.op-desk .op-chart {
+  height: 52px;
+  display: flex;
+  gap: 4px;
+  align-items: end;
+  margin: 10px 0;
+  border-bottom: 1px solid #506481;
+  background: repeating-linear-gradient(
+    0deg,
+    #243850 0 1px,
+    transparent 1px 13px
+  );
+}
+.op-chart i {
+  flex: 1;
+  max-width: 30px;
+  background: linear-gradient(#ffc369, #c27638);
+  transition: height 0.4s;
+}
+.op-desk article .row {
+  margin: 10px 0;
+}
+.op-desk p {
+  font-size: 13px;
+  line-height: 1.75;
+}
+.op-desk select {
+  background: #101c32;
+  border: 1px solid #355373;
+  color: #c6d7eb;
+  border-radius: 5px;
+  padding: 6px;
+}
+.op-log {
+  max-height: 320px;
+  overflow: auto;
+  font-size: 12px;
+  margin-top: 10px;
+}
+.op-log > div {
+  border-bottom: 1px solid #32445c;
+  padding: 7px;
+}
+.op-log time {
+  color: #95a9c5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .op-desk i {
+    transition: none;
+  }
+}

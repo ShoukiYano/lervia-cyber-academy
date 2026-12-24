@@ -1,0 +1,154 @@
+.field-brief {
+  padding: 12px;
+  background: #182f44;
+  color: #c5deee;
+  margin: 12px 0;
+  border-left: 3px solid #22d3ee;
+  line-height: 1.7;
+}
+.field-brief summary {
+  cursor: pointer;
+  color: #7becff;
+}
+.field-panel {
+  margin-top: 12px;
+  line-height: 1.7;
+}
+.field-panel select {
+  flex: 1;
+  min-width: 110px;
+}
+.field-panel .row {
+  margin: 8px 0;
+}
+.field-panel .field-change,
+.field-diff {
+  background: #163043;
+  padding: 12px;
+  border-radius: 8px;
+  margin: 10px 0;
+}
+.cyber .field-change button {
+  white-space: normal;
+}
+.field-result {
+  margin-top: 12px;
+}
+.field-result > b {
+  color: #88dfef;
+}
+.field-panel summary {
+  cursor: pointer;
+}
+.field-panel details {
+  margin: 12px 0;
+  color: #a9c7dc;
+}
+.cyber .investigation {
+  padding: 20px;
+  overflow: auto;
+  background: linear-gradient(165deg, #10273c, transparent 380px);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.cyber .case-tabs {
+  position: sticky;
+  top: -20px;
+  padding: 8px 0;
+  z-index: 2;
+  background: #102238;
+  border-bottom: 1px solid #30455f;
+}
+@media (max-width: 940px) {
+  .cyber .case-tabs {
+    top: -10px;
+  }
+}
+.investigation .case-line {
+  scroll-margin-top: 64px;
+}
+.investigation .case-nodes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 14px 0;
+}
+.case-nodes > div,
+.case-line {
+  padding: 12px;
+  border: 1px solid #30455f;
+  border-radius: 10px;
+  background: #121e31;
+}
+.case-nodes b,
+.case-nodes small,
+.case-nodes code {
+  display: block;
+  margin-bottom: 6px;
+}
+.case-nodes .active b,
+.case-line strong {
+  color: #a3e635;
+}
+.investigation small {
+  color: #adbed6;
+}
+.cyber .investigation button {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.cyber .investigation article {
+  margin-top: 18px;
+  line-height: 1.85;
+}
+.case-tools {
+  display: flex;
+  gap: 6px;
+  margin: 15px 0;
+}
+.cyber .case-tools input {
+  min-width: 0;
+  flex: 1;
+  width: 0;
+}
+.cyber .case-tools select {
+  width: auto;
+}
+.cyber .investigation textarea {
+  width: 100%;
+  background: #101c30;
+  padding: 12px;
+  color: white;
+}
+.case-line {
+  margin: 9px 0;
+}
+.case-line.picked {
+  border-color: #a3e635;
+  background: #142f31;
+}
+.case-line time,
+.case-line b {
+  color: #74dcfb;
+}
+.case-line code {
+  display: block;
+  margin-top: 7px;
+  white-space: pre-wrap;
+  font-size: 13px;
+}
+@media (max-width: 940px) {
+  .cyber .investigation {
+    padding: 10px;
+  }
+  .case-nodes > div {
+    padding: 6px;
+  }
+  .case-nodes code {
+    font-size: 10px;
+  }
+  .cyber .investigation button {
+    padding: 6px;
+    font-size: 12px;
+  }
+}

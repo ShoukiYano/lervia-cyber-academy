@@ -1,0 +1,381 @@
+.vx {
+  color-scheme: dark;
+  box-sizing: border-box;
+  background: #080d16;
+  color: #ddebf8;
+  border: 1px solid #324860;
+  box-shadow: 0 20px 70px #000b;
+  border-radius: 14px;
+  width: 94vw;
+  height: 92dvh;
+  max-width: none;
+  max-height: none;
+  padding: 14px;
+  margin: auto;
+  overflow: auto;
+  font:
+    14px/1.55 "Noto Sans JP Variable",
+    sans-serif;
+  --cyan: #00d9ff;
+  --card: #111c2b;
+}
+.vx[open] {
+  display: flex;
+  gap: 8px;
+  flex-direction: column;
+}
+.vx::backdrop {
+  background: #030710cd;
+}
+.vx.expanded {
+  width: 100vw;
+  height: 100dvh;
+  border-radius: 0;
+}
+.vx svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.vx .react-flow .react-flow__background {
+  width: 100%;
+  height: 100%;
+}
+.vx .react-flow__edges svg {
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+.vx .react-flow__controls svg {
+  max-width: 12px;
+  max-height: 12px;
+}
+.vx .react-flow__node svg {
+  width: 16px;
+  height: 16px;
+  display: inline;
+}
+.vx .react-flow__node {
+  font-size: 12px;
+}
+.vx button,
+.vx select,
+.vx input:not([type="range"]) {
+  background: #18283b;
+  border: 1px solid #30475e;
+  color: #e2f0ff;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 6px;
+  padding: 5px 9px;
+  max-width: 100%;
+  font-size: 13px;
+  cursor: pointer;
+  min-height: 0;
+}
+.vx button:disabled {
+  opacity: 0.45;
+}
+.vx button:hover:not(:disabled),
+.vx .on {
+  background: #143859;
+  color: white;
+  border-color: #268bff;
+}
+.vx .good,
+.vx .arg {
+  color: #39ff88;
+}
+.vx .bad {
+  color: #ff637c;
+}
+.vx .opt,
+.vx .warn {
+  color: #ffcc00;
+}
+.vx .path {
+  color: #bfa3ff;
+}
+.vx b,
+.vx strong,
+.vx h3,
+.vx .cmd {
+  color: #67e8f9;
+}
+.vx h3 {
+  font-size: 17px;
+  margin: 8px 0;
+}
+.vx .vx-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.vx-top {
+  border-bottom: 1px solid #203246;
+  padding: 0 0 10px;
+}
+.vx-top strong {
+  font-size: 16px;
+}
+.vx-name {
+  flex: 1;
+  min-width: 70px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #9bb2c8;
+}
+.vx .vx-grid {
+  display: grid;
+  grid-template-areas: "term x map" "term x y" "term x notes";
+  flex: 1;
+  min-height: 340px;
+  overflow: hidden;
+}
+.vx-x,
+.vx-y {
+  touch-action: none;
+  background: #1e293b;
+  border-radius: 4px;
+}
+.vx-x {
+  grid-area: x;
+  cursor: ew-resize;
+}
+.vx-y {
+  grid-area: y;
+  cursor: ns-resize;
+}
+.vx-x:hover,
+.vx-y:hover {
+  background: #268bff;
+}
+.vx-panel {
+  background: var(--card);
+  border: 1px solid #293d54;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.vx-heading {
+  padding: 6px 10px;
+  background: #142337;
+}
+.vx-heading button {
+  padding: 3px 6px;
+  height: 25px;
+}
+.vx-body {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+.vx-panel.term {
+  padding: 0;
+  background: #05090f;
+  height: auto;
+}
+.vx-panel.term .vx-body {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  gap: 6px;
+}
+.vx-console {
+  min-height: 125px;
+  flex: 1;
+}
+.vx-read {
+  max-height: 32%;
+  overflow: auto;
+}
+.vx-panel.map .vx-body {
+  background-image: radial-gradient(#274052 1px, transparent 1px);
+  background-size: 19px 19px;
+}
+.vx .vx-output {
+  display: inline;
+  white-space: pre-wrap;
+  font: 14px/1.6 monospace;
+}
+.vx .vx-output button {
+  display: inline;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 1px;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.vx .vx-output button:hover {
+  color: #67e8f9;
+  text-decoration: underline;
+}
+.vx .vx-controls input {
+  flex: 1;
+  min-width: 90px;
+  accent-color: var(--cyan);
+}
+.vx-pipe {
+  color: #67e8f9;
+  padding: 4px;
+}
+.vx:not(.light) .vx-stage.on .vx-pipe {
+  animation: vxDown 0.55s ease-out;
+}
+@keyframes vxDown {
+  from {
+    opacity: 0.2;
+    transform: translateY(-8px);
+  }
+}
+.vx-rail[data-layout="イベントログ"] {
+  display: block;
+  max-height: 136px;
+}
+.vx-rail[data-layout="イベントログ"] button {
+  max-width: 100%;
+  width: 100%;
+  flex-direction: row;
+  gap: 15px;
+}
+.vx-rail[data-layout="シーケンス"] button {
+  border-bottom: 3px solid #409cb3;
+}
+.vx-rail[data-layout="ガント"] button {
+  border-radius: 1px;
+  border-top: 4px solid #67e8f9;
+}
+.vx-rail {
+  display: flex;
+  position: relative;
+  overflow: auto;
+  gap: 5px;
+  background: #1e293b;
+  min-height: 84px;
+}
+.vx-rail button {
+  min-width: 138px;
+  max-width: 230px;
+  display: flex;
+  align-items: start;
+  flex-direction: column;
+  flex-shrink: 0;
+  text-align: left;
+  gap: 2px;
+}
+.vx-rail button > * {
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vx .vx-note {
+  border-left: 3px solid var(--cyan);
+  background: #0c3044;
+  padding: 8px;
+  color: white;
+}
+.vx p {
+  margin: 7px 0;
+}
+.vx small {
+  color: #abc3d8;
+  font-size: 12px;
+}
+.vx pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #080f19;
+  max-height: 200px;
+  overflow: auto;
+  padding: 8px;
+  color: #d4eafa;
+}
+.vx-diff {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.vx .vx-map {
+  height: 230px;
+  margin: 6px 0;
+  background: #081322;
+}
+.vx-stage {
+  border-left: 3px solid #456178;
+  padding: 6px;
+  margin-bottom: 7px;
+}
+.vx-stage.on {
+  border-color: var(--cyan);
+}
+.vx .vx-table {
+  overflow: auto;
+  max-height: 220px;
+}
+.vx th,
+.vx td {
+  padding: 5px;
+  text-align: left;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.vx tr {
+  cursor: pointer;
+}
+.vx .vx-welcome {
+  display: grid;
+  gap: 8px;
+  max-width: 490px;
+  margin: 3% auto;
+}
+.vx .vx-welcome h2 {
+  font-size: 20px;
+}
+.vx:not(.light) .vx-change,
+.vx:not(.light) .vx-files .good,
+.vx:not(.light) .vx-stage.on {
+  animation: vxin 0.45s ease-out;
+}
+@keyframes vxin {
+  from {
+    transform: translateX(-12px);
+    opacity: 0.3;
+  }
+}
+@media (max-width: 760px) {
+  .vx[open] {
+    width: 100%;
+    height: 100dvh;
+    padding: 6px;
+  }
+  .vx .vx-grid {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    min-height: 360px;
+  }
+  .vx .vx-panel {
+    flex: 1;
+    min-height: 260px;
+  }
+  .vx-x,
+  .vx-y {
+    display: none;
+  }
+  .vx-rail {
+    min-height: 82px;
+  }
+  .vx-top strong {
+    font-size: 13px;
+  }
+}

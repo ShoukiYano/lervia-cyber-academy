@@ -1,0 +1,32 @@
+.caseBoard {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.casePins,
+.caseRoute {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.casePins > div,
+.caseRoute > div {
+  display: grid;
+  gap: 6px;
+  border: 1px solid #344c66;
+  border-radius: 8px;
+  padding: 12px;
+  background: #0c1a2b;
+  min-width: 0;
+}
+.casePins code {
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+.caseRoute > div {
+  border-left: 3px solid #49cecd;
+}
+.caseRoute span {
+  color: #86edce;
+  font-size: 13px;
+}

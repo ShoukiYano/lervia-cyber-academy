@@ -1,0 +1,80 @@
+.voyage {
+  background: #101f33;
+  border: 1px solid #335570;
+  border-radius: 14px;
+  padding: 16px;
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+.catalog .voyage {
+  max-width: 780px;
+  margin: 20px auto;
+}
+.voyage strong {
+  font-size: 1.24rem;
+  color: #ffdf97;
+  letter-spacing: 0.1em;
+}
+.voyage svg {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+}
+.voyage details {
+  border-top: 1px solid #314860;
+  padding: 10px 0;
+  margin-top: 10px;
+}
+.voyage summary {
+  cursor: pointer;
+  color: #94eef2;
+}
+.voyage p {
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 8px 0;
+}
+.voyage button {
+  font-size: 12px;
+  padding: 6px 10px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .voyage .route {
+    animation: currentFlow 3s linear infinite;
+  }
+  .voyage .signal {
+    animation: harborPulse 2s ease-in-out infinite;
+  }
+  .voyage .beacon {
+    transform-origin: 549px 31px;
+    animation: sweepSea 5s ease-in-out infinite alternate;
+  }
+  .voyage.still * {
+    animation-play-state: paused;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voyage button {
+    display: none;
+  }
+}
+@keyframes currentFlow {
+  to {
+    stroke-dashoffset: -52;
+  }
+}
+@keyframes harborPulse {
+  50% {
+    opacity: 0.2;
+    r: 27px;
+  }
+}
+@keyframes sweepSea {
+  from {
+    transform: rotate(-8deg);
+  }
+  to {
+    transform: rotate(9deg);
+    opacity: 0.35;
+  }
+}

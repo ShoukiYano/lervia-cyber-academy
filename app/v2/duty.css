@@ -1,0 +1,81 @@
+.duty .dRules {
+  background: #10263b;
+  padding: 14px;
+  border-left: 3px solid #50c8ff;
+  font-size: 14px;
+  line-height: 1.8;
+  margin: 14px 0;
+}
+.dStats {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.dGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+.dGrid article,
+.dReview {
+  background: #0c1b30;
+  border: 1px solid #233f57;
+  border-radius: 10px;
+  padding: 18px;
+  min-width: 0;
+  align-self: start;
+}
+.dReview {
+  margin: 10px 0;
+}
+.dReview small,
+.duty label,
+.duty select {
+  display: block;
+  margin: 10px 0;
+  max-width: 100%;
+}
+.duty select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.duty .dRow {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  width: 100%;
+  height: auto;
+  white-space: normal;
+  margin: 0 0 7px;
+  padding: 12px;
+  border-left: 3px solid #70bbff;
+}
+.dRow span {
+  font-size: 12px;
+  color: #afc6de;
+}
+.duty .dRow[data-level="HIGH"] {
+  border-left-color: #ff7e72;
+}
+.duty .dRow[data-level="WARN"] {
+  border-left-color: #ffba50;
+}
+.duty pre {
+  max-height: 230px;
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 850px) {
+  .dGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dGrid > div {
+    max-height: 235px;
+    overflow: auto;
+  }
+}
