@@ -106,6 +106,8 @@ export function mapAuthError(
     return "リクエストが集中しています。しばらく待ってから再度お試しください。";
 
   if (action === "login") {
+    if (msg.includes("banned"))
+      return "このアカウントは管理者の承認待ち（または利用停止中）です。承認されるまでしばらくお待ちください。";
     if (msg.includes("email not confirmed"))
       return "メールアドレスの確認が完了していません。受信トレイの確認メールをご確認ください。";
     return "メールアドレスまたはパスワードが正しくありません。";

@@ -66,8 +66,12 @@ test("ticket scopes", async () => {
     ).json();
   }
   const { files, ticket } = await call("a", {});
-  expect((await call("b", { ticket, flag: files[".memo"] })).ok).toBe(false);
-  expect((await call("a", { ticket, flag: files[".memo"] })).ok).toBe(true);
+  const flag = String(files["archive/2026/.hidden/.memo"] || "").match(
+    /STUDY\{\w+\}/,
+  )?.[0];
+  expect(flag).toBeTruthy();
+  expect((await call("b", { ticket, flag })).ok).toBe(false);
+  expect((await call("a", { ticket, flag })).ok).toBe(true);
 });
 test("invalid option", () =>
   expect(execute(initial(), "ls -z").error).toBeTruthy());

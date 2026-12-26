@@ -70,6 +70,9 @@ describe("auth-validation", () => {
     expect(
       mapAuthError("login", { message: "Too many requests", status: 429 }),
     ).toContain("集中");
+    expect(
+      mapAuthError("login", { message: "User is banned" }),
+    ).toContain("承認待ち");
   });
 });
 

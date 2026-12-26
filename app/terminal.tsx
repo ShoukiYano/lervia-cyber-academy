@@ -114,7 +114,8 @@ function Raw(
   useEffect(() => refresh.current(), [props.ghost]);
   const el = useRef<HTMLDivElement>(null),
     ref = useRef(props),
-    term = useRef<Terminal | null>(null);
+    term = useRef<Terminal | null>(null),
+    inject = useRef<(d: string) => void>(() => {});
   ref.current = props;
   useEffect(() => {
     let live = true;
@@ -123,6 +124,7 @@ function Raw(
     Promise.all([import("@xterm/xterm"), import("@xterm/addon-fit")]).then(
       ([{ Terminal }, { FitAddon }]) => {
         if (!live) return;
+        const isNarrow = () => window.innerWidth <= 920;
         const t = new Terminal({
           allowTransparency: true,
           theme: {
@@ -131,7 +133,7 @@ function Raw(
             cursor: "#41dfff",
           },
           fontFamily: '"JetBrains Mono Variable", Consolas, monospace',
-          fontSize: 15,
+          fontSize: isNarrow() ? 12 : 15,
           cursorBlink: true,
           convertEol: true,
         });
@@ -186,8 +188,14 @@ function Raw(
           });
         const ro = new ResizeObserver(() => {
           if (el.current?.clientWidth) {
+            if (!ref.current.frame) {
+              const targetSize = isNarrow() ? 12 : 15;
+              if (t.options.fontSize !== targetSize) {
+                t.options.fontSize = targetSize;
+              }
+            }
             fit.fit();
-            if (el.current.closest(".middle")) t.focus();
+            if (el.current.closest(".middle") && !isNarrow()) t.focus();
           }
         });
         ro.observe(el.current!);
@@ -366,7 +374,7 @@ function Raw(
         }
         const node = el.current!;
         node.addEventListener("result", listener);
-        t.onData((d) => {
+        const handleData = (d: string) => {
           if (ref.current.frame?.locked) return;
           if (playing) {
             if (d === " ") paused = !paused;
@@ -462,7 +470,9 @@ function Raw(
             pos += a.length;
           }
           draw();
-        });
+        };
+        inject.current = handleData;
+        t.onData(handleData);
         t.attachCustomKeyEventHandler((e) => {
           if (e.ctrlKey && e.key === "c" && t.hasSelection()) {
             navigator.clipboard.writeText(t.getSelection());
@@ -528,6 +538,44 @@ function Raw(
             );
         }}
       />
+      {!props.frame && (
+        <div
+          className="mobile-quick-keys"
+          aria-label="スマホ用補助キー"
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          {[
+            { label: "Tab", data: "\t" },
+            { label: "↑", data: "\x1b[A" },
+            { label: "↓", data: "\x1b[B" },
+            { label: "|", data: " | " },
+            { label: "-", data: "-" },
+            { label: "/", data: "/" },
+            { label: ">", data: " > " },
+            { label: "&&", data: " && " },
+            { label: ".", data: "." },
+            { label: "ls -la", data: "ls -la\r" },
+            { label: "cat ", data: "cat " },
+            { label: "grep ", data: "grep " },
+            { label: "find .", data: "find .\r" },
+            { label: "cd ", data: "cd " },
+            { label: "Ctrl+C", data: "\x03" },
+            { label: "Enter", data: "\r", primary: true },
+          ].map((k) => (
+            <button
+              key={k.label}
+              type="button"
+              className={k.primary ? "primary" : ""}
+              onClick={() => {
+                inject.current(k.data);
+                term.current?.focus();
+              }}
+            >
+              {k.label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

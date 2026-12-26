@@ -81,7 +81,7 @@ export function Landing({
           ログイン
         </button>
         <button className="primary" onClick={() => auth("新規登録")}>
-          新規登録 <ArrowRight />
+          新規登録申請 <ArrowRight />
         </button>
       </header>
       <section className="hero">
@@ -108,7 +108,7 @@ export function Landing({
                 ゲスト体験を始める <ArrowRight />
               </button>
               <button className="large" onClick={() => auth("新規登録")}>
-                無料で登録 <ChevronRight />
+                利用登録を申請 <ChevronRight />
               </button>
             </div>
           </div>
@@ -158,7 +158,7 @@ export function Landing({
                     "専用の環境構築は不要。仮想OSでファイルを自由に操作。",
                     "入力中に意味を確認。処理の流れを一歩ずつ再生。",
                     "36の任務をクリアし、経験値を集めてレベルアップ。",
-                    "10の事件に残された証拠から隠されたFLAGを発見。",
+                    "16の事件に残された証拠から隠されたFLAGを発見。",
                   ][i]
                 }
               </p>

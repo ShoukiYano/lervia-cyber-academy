@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { all, isCTF } from "../../../lib/course";
+import { all, ctfNumber, isCTF } from "../../../lib/course";
 import {
   analyzeWeakChapters,
   buildProgressCsv,
@@ -77,6 +77,17 @@ const postSchema = z.discriminatedUnion("action", [
     status: z.enum(["open", "reviewed", "dismissed", "actioned"]),
     note: z.string().trim().max(300).default(""),
   }),
+  z.object({
+    action: z.literal("approve_registration"),
+    requestId: z.string().uuid(),
+    role: roleSchema.default("student"),
+    note: z.string().trim().max(300).default(""),
+  }),
+  z.object({
+    action: z.literal("reject_registration"),
+    requestId: z.string().uuid(),
+    note: z.string().trim().max(300).default(""),
+  }),
 ]);
 
 const jsonError = (message: string, status = 400) =>
@@ -127,6 +138,7 @@ export async function GET(req: Request) {
     assignmentsRes,
     ssoRes,
     alertsRes,
+    requestsRes,
   ] = await Promise.all([
     db.auth.admin.listUsers({ page: 1, perPage: 200 }),
     db.from("profiles").select("id,role,created_at,updated_at"),
@@ -158,6 +170,13 @@ export async function GET(req: Request) {
       )
       .order("created_at", { ascending: false })
       .limit(100),
+    db
+      .from("registration_requests")
+      .select(
+        "id,user_id,email,display_name,note,status,requested_ip,created_at,reviewed_by,reviewed_at,review_note",
+      )
+      .order("created_at", { ascending: false })
+      .limit(200),
   ]);
 
   if (listed.error || profilesRes.error) {
@@ -176,23 +195,25 @@ export async function GET(req: Request) {
     awardStats.set(a.owner, cur);
   }
 
-  const users = (listed.data?.users || []).map((u) => {
-    const st = awardStats.get(u.id) || { cleared: 0, xp: 0 };
-    return {
-      id: u.id,
-      email: u.email || "",
-      displayName:
-        typeof u.user_metadata?.display_name === "string"
-          ? u.user_metadata.display_name
-          : "",
-      role: roleMap.get(u.id) || "student",
-      emailConfirmed: Boolean(u.email_confirmed_at),
-      createdAt: u.created_at,
-      lastSignInAt: u.last_sign_in_at || null,
-      cleared: st.cleared,
-      xp: st.xp,
-    };
-  });
+  const users = (listed.data?.users || [])
+    .filter((u) => u.user_metadata?.approval_status !== "pending")
+    .map((u) => {
+      const st = awardStats.get(u.id) || { cleared: 0, xp: 0 };
+      return {
+        id: u.id,
+        email: u.email || "",
+        displayName:
+          typeof u.user_metadata?.display_name === "string"
+            ? u.user_metadata.display_name
+            : "",
+        role: roleMap.get(u.id) || "student",
+        emailConfirmed: Boolean(u.email_confirmed_at),
+        createdAt: u.created_at,
+        lastSignInAt: u.last_sign_in_at || null,
+        cleared: st.cleared,
+        xp: st.xp,
+      };
+    });
 
   const urlObj = new URL(req.url);
   if (urlObj.searchParams.get("format") === "csv") {
@@ -217,8 +238,13 @@ export async function GET(req: Request) {
     !assignmentsRes.error &&
     !ssoRes.error &&
     !alertsRes.error;
+  const approvalMigrationReady = !requestsRes.error;
 
   const openAlerts = (alertsRes.data || []).filter((a) => a.status === "open").length;
+  const registrationRequests = requestsRes.data || [];
+  const pendingRequests = registrationRequests.filter(
+    (r) => r.status === "pending",
+  ).length;
 
   const summary = {
     totalUsers: users.length,
@@ -228,16 +254,18 @@ export async function GET(req: Request) {
     totalAwards: awardsData.length,
     materials: materialsRes.count ?? 0,
     openAlerts,
+    pendingRequests,
   };
 
   const lessons = all.map((m, idx) => ({
     id: idx,
-    label: `${isCTF(idx) ? "CTF" : "M"}${String(isCTF(idx) ? idx - 29 : idx + 1).padStart(3, "0")} ${m.title}`,
+    label: `${isCTF(idx) ? "CTF" : "M"}${String(isCTF(idx) ? ctfNumber(idx) : idx + 1).padStart(3, "0")} ${m.title}`,
   }));
 
   return Response.json({
     me: user.id,
     migrationReady,
+    approvalMigrationReady,
     summary,
     users,
     logs: logsRes.data || [],
@@ -246,6 +274,7 @@ export async function GET(req: Request) {
     assignments: assignmentsRes.data || [],
     ssoProviders: ssoRes.data || [],
     alerts: alertsRes.data || [],
+    registrationRequests,
     lessons,
   });
 }
@@ -469,6 +498,115 @@ export async function POST(req: Request) {
     if (upd.error)
       return jsonError("アラートの更新に失敗しました（SQL 012 を確認）。", 503);
     await logAudit(body.id, `admin alert:${body.status}`);
+    return Response.json({ ok: true });
+  }
+
+  if (body.action === "approve_registration") {
+    const reqRes = await db
+      .from("registration_requests")
+      .select("id,user_id,email,display_name,status")
+      .eq("id", body.requestId)
+      .single();
+    if (reqRes.error || !reqRes.data) {
+      return jsonError(
+        "登録申請が見つかりません（SQL 013 が適用されているか確認してください）。",
+        404,
+      );
+    }
+    const reqRow = reqRes.data;
+    if (reqRow.status !== "pending") {
+      return jsonError("この申請はすでに処理済みです。", 409);
+    }
+    if (!reqRow.user_id) {
+      return jsonError("申請に紐づくアカウント情報が見つかりません。", 400);
+    }
+
+    const unbanned = await db.auth.admin.updateUserById(reqRow.user_id, {
+      ban_duration: "none",
+      email_confirm: true,
+      user_metadata: {
+        display_name: reqRow.display_name,
+        approval_status: "approved",
+      },
+    });
+    if (unbanned.error) {
+      return jsonError("アカウントの承認処理（有効化）に失敗しました。", 500);
+    }
+
+    const prof = await db
+      .from("profiles")
+      .upsert(
+        {
+          id: reqRow.user_id,
+          role: body.role,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" },
+      );
+    if (prof.error) {
+      return jsonError("ロールの設定に失敗しました。", 500);
+    }
+
+    const updated = await db
+      .from("registration_requests")
+      .update({
+        status: "approved",
+        reviewed_by: user.id,
+        reviewed_at: new Date().toISOString(),
+        review_note: body.note,
+      })
+      .eq("id", body.requestId)
+      .eq("status", "pending");
+    if (updated.error) {
+      return jsonError("申請ステータスの更新に失敗しました。", 500);
+    }
+
+    await logAudit(
+      reqRow.user_id,
+      `admin approve_registration:${body.role}:${reqRow.email}`,
+    );
+    return Response.json({ ok: true });
+  }
+
+  if (body.action === "reject_registration") {
+    const reqRes = await db
+      .from("registration_requests")
+      .select("id,user_id,email,status")
+      .eq("id", body.requestId)
+      .single();
+    if (reqRes.error || !reqRes.data) {
+      return jsonError(
+        "登録申請が見つかりません（SQL 013 が適用されているか確認してください）。",
+        404,
+      );
+    }
+    const reqRow = reqRes.data;
+    if (reqRow.status !== "pending") {
+      return jsonError("この申請はすでに処理済みです。", 409);
+    }
+
+    if (reqRow.user_id) {
+      await db.auth.admin.deleteUser(reqRow.user_id).catch(() => null);
+    }
+
+    const updated = await db
+      .from("registration_requests")
+      .update({
+        status: "rejected",
+        reviewed_by: user.id,
+        reviewed_at: new Date().toISOString(),
+        review_note: body.note,
+      })
+      .eq("id", body.requestId)
+      .eq("status", "pending");
+    if (updated.error) {
+      return jsonError("申請ステータスの更新に失敗しました。", 500);
+    }
+
+    await logAudit(
+      reqRow.id,
+      `admin reject_registration:${reqRow.email}`,
+    );
     return Response.json({ ok: true });
   }
 

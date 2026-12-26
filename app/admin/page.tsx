@@ -5,6 +5,8 @@ import {
   AlertTriangle,
   ArrowLeft,
   Building2,
+  CheckCircle,
+  ClipboardCheck,
   Download,
   KeyRound,
   LogOut,
@@ -14,6 +16,7 @@ import {
   Trash2,
   UserPlus,
   Users,
+  XCircle,
 } from "lucide-react";
 import { db } from "../labs/client";
 import { PASSWORD_MAX, PASSWORD_MIN } from "../../lib/auth-validation";
@@ -92,9 +95,24 @@ type SecurityAlert = {
   resolution_note: string;
 };
 
+type RegistrationRequest = {
+  id: string;
+  user_id: string | null;
+  email: string;
+  display_name: string;
+  note: string;
+  status: "pending" | "approved" | "rejected";
+  requested_ip: string;
+  created_at: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_note: string;
+};
+
 type AdminData = {
   me: string;
   migrationReady: boolean;
+  approvalMigrationReady: boolean;
   summary: {
     totalUsers: number;
     admins: number;
@@ -103,6 +121,7 @@ type AdminData = {
     totalAwards: number;
     materials: number;
     openAlerts: number;
+    pendingRequests: number;
   };
   users: AdminUser[];
   logs: AuditLog[];
@@ -111,10 +130,17 @@ type AdminData = {
   assignments: Assignment[];
   ssoProviders: SsoProvider[];
   alerts: SecurityAlert[];
+  registrationRequests: RegistrationRequest[];
   lessons: { id: number; label: string }[];
 };
 
-type Tab = "users" | "sessions" | "enterprise" | "security";
+type Tab = "requests" | "users" | "sessions" | "enterprise" | "security";
+
+const REQUEST_STATUS_LABEL: Record<RegistrationRequest["status"], string> = {
+  pending: "承認待ち",
+  approved: "OK（承認済）",
+  rejected: "NO（却下）",
+};
 
 const ALERT_KIND_LABEL: Record<SecurityAlert["kind"], string> = {
   FLAG_REUSE: "FLAG使い回し",
@@ -131,13 +157,22 @@ const ALERT_STATUS_LABEL: Record<SecurityAlert["status"], string> = {
 };
 
 export default function AdminDashboardPage() {
-  const [tab, setTab] = useState<Tab>("users");
+  const [tab, setTab] = useState<Tab>("requests");
   const [data, setData] = useState<AdminData | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
+
+  // Registration request filters & per-row state
+  const [requestFilter, setRequestFilter] = useState<
+    "pending" | "all" | "approved" | "rejected"
+  >("pending");
+  const [requestRoles, setRequestRoles] = useState<
+    Record<string, "student" | "instructor" | "admin">
+  >({});
+  const [requestNotes, setRequestNotes] = useState<Record<string, string>>({});
 
   // Create user form
   const [newEmail, setNewEmail] = useState("");
@@ -280,6 +315,10 @@ export default function AdminDashboardPage() {
     (a) => alertFilter === "all" || a.status === alertFilter,
   );
 
+  const filteredRequests = (data?.registrationRequests || []).filter(
+    (r) => requestFilter === "all" || r.status === requestFilter,
+  );
+
   return (
     <main style={{ maxWidth: 1180, margin: "0 auto", padding: "28px 20px 64px" }}>
       <div className="row wrap" style={{ marginBottom: 16 }}>
@@ -317,6 +356,16 @@ export default function AdminDashboardPage() {
 
       {data && (
         <>
+          {!data.approvalMigrationReady && (
+            <article style={{ marginBottom: 16, borderColor: "#ffb020" }}>
+              <strong>SQL 013 未適用のお知らせ</strong>
+              <p style={{ margin: "6px 0 0" }}>
+                新規登録の承認申請機能を利用するには、Supabase SQL Editor で{" "}
+                <code>supabase/migrations/013_registration_approval.sql</code> を適用してください。
+              </p>
+            </article>
+          )}
+
           {!data.migrationReady && (
             <article style={{ marginBottom: 16, borderColor: "#ffb020" }}>
               <strong>SQL 012 未適用のお知らせ</strong>
@@ -328,8 +377,27 @@ export default function AdminDashboardPage() {
           )}
 
           <div className="grid" style={{ marginBottom: 20 }}>
+            <article
+              style={{
+                borderColor:
+                  data.summary.pendingRequests > 0 ? "#41dfff" : undefined,
+                cursor: "pointer",
+              }}
+              onClick={() => setTab("requests")}
+            >
+              <small>承認待ちの登録申請</small>
+              <h2
+                style={{
+                  color:
+                    data.summary.pendingRequests > 0 ? "#41dfff" : undefined,
+                }}
+              >
+                {data.summary.pendingRequests}
+              </h2>
+              <small>クリックして OK / NO を審査</small>
+            </article>
             <article>
-              <small>総ユーザー数</small>
+              <small>承認済みユーザー数</small>
               <h2>{data.summary.totalUsers}</h2>
               <small>
                 Admin {data.summary.admins} / Instructor {data.summary.instructors} / Student{" "}
@@ -341,10 +409,6 @@ export default function AdminDashboardPage() {
               <h2>{data.summary.totalAwards}</h2>
             </article>
             <article>
-              <small>登録済み補足教材</small>
-              <h2>{data.summary.materials}</h2>
-            </article>
-            <article>
               <small>未対応の不正検知アラート</small>
               <h2 className={data.summary.openAlerts > 0 ? "error" : ""}>
                 {data.summary.openAlerts}
@@ -353,6 +417,17 @@ export default function AdminDashboardPage() {
           </div>
 
           <nav className="row wrap" style={{ borderRadius: 10, marginBottom: 20 }}>
+            <button
+              type="button"
+              className={tab === "requests" ? "active" : "ghost"}
+              onClick={() => setTab("requests")}
+            >
+              <ClipboardCheck size={16} />
+              登録申請
+              {data.summary.pendingRequests > 0
+                ? ` (${data.summary.pendingRequests})`
+                : ""}
+            </button>
             <button
               type="button"
               className={tab === "users" ? "active" : "ghost"}
@@ -387,6 +462,176 @@ export default function AdminDashboardPage() {
               {data.summary.openAlerts > 0 ? ` (${data.summary.openAlerts})` : ""}
             </button>
           </nav>
+
+          {tab === "requests" && (
+            <article>
+              <div className="row wrap" style={{ marginBottom: 14 }}>
+                <h3 style={{ margin: 0 }}>
+                  <ClipboardCheck
+                    size={18}
+                    style={{ verticalAlign: "text-bottom", marginRight: 6 }}
+                  />
+                  新規登録申請の承認管理（{filteredRequests.length}件）
+                </h3>
+                <div className="push row wrap">
+                  {(["pending", "all", "approved", "rejected"] as const).map(
+                    (f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        className={requestFilter === f ? "active" : "ghost"}
+                        onClick={() => setRequestFilter(f)}
+                      >
+                        {f === "all"
+                          ? "すべて"
+                          : REQUEST_STATUS_LABEL[f]}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+
+              <p style={{ marginTop: 0 }}>
+                ユーザーからの新規登録申請を確認し、<strong>OK（承認）</strong> または{" "}
+                <strong>NO（却下）</strong> を選択してください。承認するとアカウントが有効化され、申請者が設定したパスワードでログインできるようになります。
+              </p>
+
+              {filteredRequests.length === 0 ? (
+                <p>
+                  {requestFilter === "pending"
+                    ? "現在、承認待ちの新規登録申請はありません。"
+                    : "該当する登録申請はありません。"}
+                </p>
+              ) : (
+                filteredRequests.map((r) => {
+                  const selectedRole = requestRoles[r.id] || "student";
+                  const noteValue = requestNotes[r.id] ?? r.review_note ?? "";
+                  const borderColor =
+                    r.status === "pending"
+                      ? "#41dfff"
+                      : r.status === "approved"
+                        ? "#39e5ac"
+                        : "#ff6684";
+                  return (
+                    <div
+                      key={r.id}
+                      style={{
+                        border: "1px solid var(--line)",
+                        borderLeft: `4px solid ${borderColor}`,
+                        borderRadius: 10,
+                        padding: 14,
+                        marginBottom: 12,
+                      }}
+                    >
+                      <div className="row wrap">
+                        <strong>{r.display_name}</strong>
+                        <span>{r.email}</span>
+                        <code>{REQUEST_STATUS_LABEL[r.status]}</code>
+                        <small className="push">
+                          申請日時: {new Date(r.created_at).toLocaleString()}
+                        </small>
+                      </div>
+                      {r.note && (
+                        <p style={{ margin: "6px 0 4px" }}>
+                          申請メモ: {r.note}
+                        </p>
+                      )}
+                      <small>申請元 IP: {r.requested_ip}</small>
+
+                      {r.status === "pending" ? (
+                        <div className="row wrap" style={{ marginTop: 10 }}>
+                          <select
+                            aria-label={`${r.email} に付与するロール`}
+                            value={selectedRole}
+                            disabled={busy}
+                            onChange={(e) =>
+                              setRequestRoles((prev) => ({
+                                ...prev,
+                                [r.id]: e.target.value as
+                                  | "student"
+                                  | "instructor"
+                                  | "admin",
+                              }))
+                            }
+                          >
+                            <option value="student">student（受講者）</option>
+                            <option value="instructor">instructor（講師）</option>
+                            <option value="admin">admin（管理者）</option>
+                          </select>
+                          <input
+                            placeholder="管理者メモ（任意）"
+                            maxLength={300}
+                            value={noteValue}
+                            onChange={(e) =>
+                              setRequestNotes((prev) => ({
+                                ...prev,
+                                [r.id]: e.target.value,
+                              }))
+                            }
+                            style={{ flex: 1, minWidth: 180 }}
+                          />
+                          <button
+                            type="button"
+                            className="primary"
+                            disabled={busy}
+                            onClick={() =>
+                              void mutate(
+                                {
+                                  action: "approve_registration",
+                                  requestId: r.id,
+                                  role: selectedRole,
+                                  note: noteValue,
+                                },
+                                `${r.email} の登録申請を承認（OK）しました。`,
+                              )
+                            }
+                          >
+                            <CheckCircle size={15} />
+                            OK（承認）
+                          </button>
+                          <button
+                            type="button"
+                            className="danger"
+                            disabled={busy}
+                            onClick={() => {
+                              if (
+                                !confirm(
+                                  `${r.display_name} (${r.email}) の登録申請を却下（NO）しますか？`,
+                                )
+                              )
+                                return;
+                              void mutate(
+                                {
+                                  action: "reject_registration",
+                                  requestId: r.id,
+                                  note: noteValue,
+                                },
+                                `${r.email} の登録申請を却下（NO）しました。`,
+                              );
+                            }}
+                          >
+                            <XCircle size={15} />
+                            NO（却下）
+                          </button>
+                        </div>
+                      ) : (
+                        <div style={{ marginTop: 8 }}>
+                          <small>
+                            審査日時:{" "}
+                            {r.reviewed_at
+                              ? new Date(r.reviewed_at).toLocaleString()
+                              : "—"}{" "}
+                            / 審査者: {userEmailById(r.reviewed_by)}
+                            {r.review_note ? ` / メモ: ${r.review_note}` : ""}
+                          </small>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </article>
+          )}
 
           {tab === "users" && (
             <>

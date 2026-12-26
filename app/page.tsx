@@ -29,6 +29,8 @@ import {
   LogOut,
   Eye,
   EyeOff,
+  Menu,
+  X,
 } from "lucide-react";
 import { AccountSecurity } from "./account-security";
 import {
@@ -122,7 +124,7 @@ const Studio = dynamic(() => import("./studio").then((m) => m.Studio), {
 });
 import { Archive, settings } from "./cloud";
 import { Quiz } from "./quiz";
-import { isCTF, missions, missionNumber } from "../lib/course";
+import { ctfNumber, isCTF, missions, missionNumber } from "../lib/course";
 import { guide } from "../lib/manual";
 const Mastery = dynamic(() => import("./graphs").then((m) => m.Mastery), {
   ssr: false,
@@ -165,7 +167,8 @@ function Academy() {
   const [authBusy, setAuthBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [pwDraft, setPwDraft] = useState("");
-  const [pendingEmail, setPendingEmail] = useState("");
+  const [requestSubmitted, setRequestSubmitted] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [page, P] = useState(-1),
     [modal, M] = useState(""),
     [msg, E] = useState(""),
@@ -181,7 +184,7 @@ function Academy() {
     E("");
     setPwDraft("");
     setShowPassword(false);
-    setPendingEmail("");
+    setRequestSubmitted(false);
   }
   function clearUserState() {
     loadedUserRef.current = "";
@@ -209,6 +212,7 @@ function Academy() {
     P(i);
     M("");
     E("");
+    setMenuOpen(false);
     window.scrollTo(0, 0);
     if (i >= 100) localStorage.setItem(user + "last", String(i));
   }
@@ -489,7 +493,7 @@ function Academy() {
     <button className="rowcard" key={i} onClick={() => go(100 + i)}>
       <code>
         {isCTF(i) ? "CTF" : "M"}
-        {String(isCTF(i) ? i - 29 : missionNumber(i)).padStart(3, "0")}
+        {String(isCTF(i) ? ctfNumber(i) : missionNumber(i)).padStart(3, "0")}
       </code>
       {all[i].title}
       <small className="push">{xp(i)} XP</small>
@@ -554,11 +558,13 @@ function Academy() {
   const auth = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (authBusy) return;
-    const f = new FormData(e.currentTarget);
+    const formEl = e.currentTarget;
+    const f = new FormData(formEl);
     const nickname = displayName(f.get("display_name"));
     const email = String(f.get("email") || "").trim().toLowerCase();
     const password = String(f.get("password") || "");
     const passwordConfirm = String(f.get("password_confirm") || "");
+    const note = String(f.get("request_note") || "").trim();
     const agreed = f.get("terms") === "on";
 
     if (modal === "新規登録") {
@@ -584,37 +590,48 @@ function Academy() {
       if (emailErr) return E(emailErr);
     }
 
-    if (!db) return E("Supabase 未設定です。ゲスト体験をご利用ください。");
+    if (!db && modal !== "新規登録")
+      return E("Supabase 未設定です。ゲスト体験をご利用ください。");
     setAuthBusy(true);
     E("");
     try {
       if (modal === "ログイン") {
-        const { error } = await db.auth.signInWithPassword({ email, password });
+        const { error } = await db!.auth.signInWithPassword({ email, password });
         if (error) E(mapAuthError("login", error));
       } else if (modal === "新規登録") {
-        const { data, error } = await db.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { display_name: nickname },
-            emailRedirectTo: location.origin,
-          },
+        const res = await fetch("/api/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            displayName: nickname,
+            email,
+            password,
+            passwordConfirm,
+            note,
+            terms: agreed,
+          }),
         });
-        if (error) {
-          E(mapAuthError("signup", error));
-        } else if (!data.session) {
-          setPendingEmail(email);
-          E("確認メールを送信しました。メール内のリンクから登録を完了してください。");
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          E(json.message || "登録申請を送信できませんでした。");
+        } else {
+          formEl.reset();
+          setPwDraft("");
+          setRequestSubmitted(true);
+          E(
+            json.message ||
+              "新規登録の申請を受け付けました。管理者が承認するとログインできるようになります。",
+          );
         }
       } else if (modal === "新しいパスワード") {
-        const { error } = await db.auth.updateUser({ password });
+        const { error } = await db!.auth.updateUser({ password });
         if (error) E(mapAuthError("update_password", error));
         else {
           E("パスワードを更新しました。");
           setPwDraft("");
         }
       } else {
-        const { error } = await db.auth.resetPasswordForEmail(email, {
+        const { error } = await db!.auth.resetPasswordForEmail(email, {
           redirectTo: location.origin,
         });
         E(
@@ -623,24 +640,8 @@ function Academy() {
             : "入力されたメールアドレス宛に再設定手順を送信しました（登録済みの場合）。",
         );
       }
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-  const resendConfirmation = async () => {
-    if (!db || !pendingEmail || authBusy) return;
-    setAuthBusy(true);
-    try {
-      const { error } = await db.auth.resend({
-        type: "signup",
-        email: pendingEmail,
-        options: { emailRedirectTo: location.origin },
-      });
-      E(
-        error
-          ? mapAuthError("resend", error)
-          : "確認メールを再送しました。受信トレイまたは迷惑メールフォルダをご確認ください。",
-      );
+    } catch {
+      E("通信エラーが発生しました。時間をおいて再度お試しください。");
     } finally {
       setAuthBusy(false);
     }
@@ -658,6 +659,17 @@ function Academy() {
       ) : (
         <>
           <header>
+            {!lab && (
+              <button
+                type="button"
+                className="ghost mobile-menu-btn"
+                aria-label={menuOpen ? "メニューを閉じる" : "メニューを開く"}
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+              >
+                {menuOpen ? <X size={20} /> : <Menu size={20} />}
+              </button>
+            )}
             <Brand click={() => go(0)} />
             {lab && (
               <button aria-label="ホーム" onClick={() => go(0)}>
@@ -728,44 +740,80 @@ function Academy() {
             />
           ) : (
             <div className="shell">
-              <aside>
+              {menuOpen && (
+                <div
+                  className="drawer-backdrop"
+                  onClick={() => setMenuOpen(false)}
+                  aria-hidden
+                />
+              )}
+              <aside className={menuOpen ? "drawer-open" : ""}>
+                <div className="drawer-head">
+                  <strong>メニュー</strong>
+                  <button
+                    type="button"
+                    className="ghost"
+                    aria-label="メニューを閉じる"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
                 <button
                   className="primary"
-                  onClick={() => location.assign("/start")}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    location.assign("/start");
+                  }}
                 >
                   <Route />
                   はじめてガイド
                 </button>
                 <button
                   className="active"
-                  onClick={() => location.assign("/v2")}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    location.assign("/v2");
+                  }}
                 >
                   Academy V2 ↗
                 </button>
                 <button
                   className="active"
-                  onClick={() => location.assign("/machines")}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    location.assign("/machines");
+                  }}
                 >
                   <Flag />
                   実践マシン (30)
                 </button>
                 <button
                   className="active"
-                  onClick={() => location.assign("/labs")}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    location.assign("/labs");
+                  }}
                 >
                   <Monitor />
                   仮想ラボ
                 </button>
                 <button
                   className="ghost"
-                  onClick={() => location.assign("/tools")}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    location.assign("/tools");
+                  }}
                 >
                   Tools Lab
                 </button>
                 {admin && (
                   <button
                     className="ghost"
-                    onClick={() => location.assign("/admin")}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      location.assign("/admin");
+                    }}
                   >
                     <Shield />
                     管理者画面
@@ -1167,19 +1215,21 @@ function Academy() {
           >
             ×
           </button>
-          <h2>{modal}</h2>
+          <h2>{modal === "新規登録" ? "新規登録申請（管理者承認制）" : modal}</h2>
           {modal === "通知" ? (
             <p>{achievements.join(" ・ ") || "新しい通知はありません"}</p>
           ) : (
             <form onSubmit={auth} noValidate={false}>
               {modal === "新規登録" && (
                 <>
-                  <p>Linux基礎の第6問以降と仮想ラボは会員限定です。</p>
+                  <p>
+                    新規登録は管理者による承認制です。申請後、管理者が承認するとログインできるようになります。
+                  </p>
                   <button
                     type="button"
                     onClick={() => openModal("ログイン")}
                   >
-                    登録済みの方はログイン
+                    承認済み・登録済みの方はログイン
                   </button>
                   <label htmlFor="signup-name">
                     表示名（必須・{DISPLAY_NAME_MAX}文字以内）
@@ -1190,7 +1240,7 @@ function Academy() {
                     autoComplete="nickname"
                     required
                     maxLength={DISPLAY_NAME_MAX}
-                    placeholder="ニックネームを入力"
+                    placeholder="ニックネームまたは氏名を入力"
                   />
                 </>
               )}
@@ -1199,7 +1249,7 @@ function Academy() {
                   type="button"
                   onClick={() => openModal("新規登録")}
                 >
-                  初めての方は新規登録
+                  初めての方は新規登録を申請
                 </button>
               )}
               {modal !== "新しいパスワード" && (
@@ -1280,35 +1330,49 @@ function Academy() {
                 </>
               )}
               {modal === "新規登録" && (
-                <label className="consent">
-                  <input type="checkbox" name="terms" required />
-                  <span>
-                    <a href="/terms" target="_blank" rel="noopener noreferrer">
-                      利用規約
-                    </a>
-                    および
-                    <a
-                      href="/privacy"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      プライバシーポリシー
-                    </a>
-                    （教育目的・外部攻撃禁止・実情報入力禁止）に同意します
-                  </span>
-                </label>
+                <>
+                  <label htmlFor="signup-note">
+                    所属・申請メモ（任意・300文字以内）
+                  </label>
+                  <input
+                    id="signup-note"
+                    name="request_note"
+                    maxLength={300}
+                    placeholder="例: 情報セキュリティ研修 受講希望 / 所属部署など"
+                  />
+                  <label className="consent">
+                    <input type="checkbox" name="terms" required />
+                    <span>
+                      <a href="/terms" target="_blank" rel="noopener noreferrer">
+                        利用規約
+                      </a>
+                      および
+                      <a
+                        href="/privacy"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        プライバシーポリシー
+                      </a>
+                      （教育目的・外部攻撃禁止・実情報入力禁止）に同意します
+                    </span>
+                  </label>
+                </>
               )}
               <button className="primary" disabled={authBusy}>
-                {authBusy ? "送信中..." : modal}
+                {authBusy
+                  ? "送信中..."
+                  : modal === "新規登録"
+                    ? "新規登録を申請"
+                    : modal}
               </button>
               <p role="status">{msg}</p>
-              {pendingEmail && modal === "新規登録" && (
+              {requestSubmitted && modal === "新規登録" && (
                 <button
                   type="button"
-                  disabled={authBusy}
-                  onClick={resendConfirmation}
+                  onClick={() => openModal("ログイン")}
                 >
-                  確認メールを再送
+                  ログイン画面へ
                 </button>
               )}
               {modal !== "パスワード再設定" && modal !== "新しいパスワード" && (

@@ -212,12 +212,12 @@ export function Trial({
         </article>
         <p>
           {finished
-            ? "ゲスト体験はここまでです。無料登録すると第6問以降や仮想ラボに挑戦できます。"
-            : "ゲスト体験はLinux基礎の最初の5問までです。続きは無料登録で学べます。"}
+            ? "ゲスト体験はここまでです。利用登録を申請し管理者に承認されると、第6問以降や仮想ラボに挑戦できます。"
+            : "ゲスト体験はLinux基礎の最初の5問までです。続きは利用登録申請（管理者承認制）で学べます。"}
         </p>
         <div className="row" style={{ flexWrap: "wrap" }}>
           <button className="primary" onClick={() => auth("新規登録")}>
-            無料登録して続ける <ArrowRight />
+            利用登録を申請 <ArrowRight />
           </button>
           <button onClick={() => auth("ログイン")}>ログイン</button>
         </div>

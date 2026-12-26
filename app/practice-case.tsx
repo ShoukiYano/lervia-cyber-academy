@@ -2,8 +2,10 @@ import { useState } from "react";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ExerciseLab } from "./studio";
+import { isCTF } from "../lib/course";
+import type { InitialOptions } from "../lib/shell";
 const config = z.object({
-  id: z.number().int().min(30).max(39),
+  id: z.number().int().refine((n) => isCTF(n)),
   story: z.string().max(500),
 });
 export function decodeCase(body: string) {
@@ -22,6 +24,7 @@ export function PracticeCase({
 }) {
   const [ticket, T] = useState(""),
     [files, F] = useState<{ name: string; body: string }[]>([]),
+    [initOpts, O] = useState<InitialOptions | undefined>(undefined),
     [flag, V] = useState(""),
     [msg, M] = useState("");
   async function submit(start: boolean) {
@@ -45,10 +48,15 @@ export function PracticeCase({
         V("");
         M("");
         F(
-          Object.entries(data.files as Record<string, string>).map(
-            ([name, body]) => ({ name, body }),
-          ),
+          Object.entries(data.files as Record<string, string | null>)
+            .filter(([, body]) => typeof body === "string")
+            .map(([name, body]) => ({ name, body: body as string })),
         );
+        O({
+          modes: data.modes,
+          trash: data.trash,
+          env: data.env,
+        });
       } else M(data.ok ? "正解です" : "不正解または制限時間を超過しました");
     } catch (e) {
       M(String(e));
@@ -65,12 +73,13 @@ export function PracticeCase({
           <ExerciseLab
             key={ticket}
             hideResult
+            initOpts={initOpts}
             x={{
               files,
               story: x.story,
               rule: "read",
-              target: files[0].name,
-              hint: "ls -a でファイル一覧を確認",
+              target: files[0]?.name || "README_CTF.txt",
+              hint: "ls -la や find . で環境全体を確認しましょう",
             }}
           />
           <input

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { type Exercise, evaluate, schema } from "../lib/exercise";
-import { initial, type Result } from "../lib/shell";
+import { initial, type InitialOptions, type Result } from "../lib/shell";
 import { Console } from "./terminal";
 import { Plus, Trash, Play } from "lucide-react";
 const sample: Exercise = {
@@ -13,12 +13,17 @@ const sample: Exercise = {
 export function ExerciseLab({
   x,
   hideResult = false,
+  initOpts,
 }: {
   x: Exercise;
   hideResult?: boolean;
+  initOpts?: InitialOptions;
 }) {
   const [r, A] = useState<Result>(() => ({
-    v: initial(Object.fromEntries(x.files.map((f) => [f.name, f.body]))),
+    v: initial(
+      Object.fromEntries(x.files.map((f) => [f.name, f.body])),
+      initOpts,
+    ),
     trace: [],
     out: "",
     error: "",

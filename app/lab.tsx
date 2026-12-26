@@ -1,5 +1,5 @@
 import dynamic from "next/dynamic";
-import { isCTF, missionNumber } from "../lib/course";
+import { ctfNumber, isCTF, missionNumber } from "../lib/course";
 import { guide } from "../lib/manual";
 import { computeVmDiff } from "../lib/state-diff";
 import { LessonSlides } from "./lesson-slides";
@@ -786,7 +786,11 @@ export function Lab({
     [done, D] = useState(-1),
     [seconds, U] = useState(0),
     [ready, Q] = useState(false),
-    [reset, Z] = useState(0);
+    [reset, Z] = useState(0),
+    [mobilePane, setMobilePane] = useState<"mission" | "terminal" | "guide">(
+      "terminal",
+    ),
+    [mobileBriefOpen, setMobileBriefOpen] = useState(false);
   const sessions = useRef<Record<number, Result>>({});
   const worker = useRef<Worker | null>(null),
     busy = useRef(false),
@@ -818,7 +822,15 @@ export function Lab({
       if (!live) return;
       const loadedStates = saved?.states
         ? unpack(saved.states)
-        : [empty(initial(data?.files))];
+        : [
+            empty(
+              initial(data?.files, {
+                modes: data?.modes,
+                trash: data?.trash,
+                env: data?.env,
+              }),
+            ),
+          ];
       A(loadedStates);
       if (loadedStates.length > 1) setIntro(false);
       I(saved?.index || 0);
@@ -986,7 +998,7 @@ export function Lab({
       <LessonSlides
         code={
           (ctf ? "CTF " : "MISSION ") +
-          String(ctf ? id - 29 : missionNumber(id)).padStart(3, "0")
+          String(ctf ? ctfNumber(id) : missionNumber(id)).padStart(3, "0")
         }
         title={m.title}
         story={m.story}
@@ -1000,14 +1012,57 @@ export function Lab({
     index > 0 ? computeVmDiff(states[index - 1]?.v, r.v) : [];
   const missionChanges =
     states.length > 1 ? computeVmDiff(states[0]?.v, r.v) : [];
+  const detectedFlag = ctf
+    ? (r.out.match(/STUDY\{\w+\}/g) || []).at(-1) || ""
+    : "";
   return (
-    <div className="lab">
+    <div className="lab" data-mobile-pane={mobilePane}>
+      <div className="mobile-lab-tabs" role="tablist" aria-label="演習画面切替">
+        {m && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === "mission"}
+            className={mobilePane === "mission" ? "active" : "ghost"}
+            onClick={() => {
+              if (!left) B(23);
+              setMobilePane("mission");
+            }}
+          >
+            <Flag size={15} />
+            {ctf ? "問題・FLAG" : "問題・ヒント"}
+          </button>
+        )}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobilePane === "terminal"}
+          className={mobilePane === "terminal" ? "active" : "ghost"}
+          onClick={() => setMobilePane("terminal")}
+        >
+          <Terminal size={15} />
+          端末
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobilePane === "guide"}
+          className={mobilePane === "guide" ? "active" : "ghost"}
+          onClick={() => {
+            if (!right) R(26);
+            setMobilePane("guide");
+          }}
+        >
+          <BookOpen size={15} />
+          解説・履歴
+        </button>
+      </div>
       {left > 0 && m && (
         <>
-          <div className="side" style={{ width: left + "%" }}>
+          <div className="side side-mission" style={{ width: left + "%" }}>
             <div className="tag">
               {ctf ? "CTF" : "MISSION"} /{" "}
-              {String(ctf ? id - 29 : missionNumber(id)).padStart(3, "0")}
+              {String(ctf ? ctfNumber(id) : missionNumber(id)).padStart(3, "0")}
             </div>
             <h2>{m.title}</h2>
             <code>
@@ -1070,8 +1125,98 @@ export function Lab({
         className="middle"
         style={{ background: "rgba(5,11,20," + opacity / 100 + ")" }}
       >
-        <nav>
-          {m && <button onClick={() => B(left ? 0 : 23)}>◧</button>}
+        {m && (
+          <div className="mobile-mission-bar">
+            <div className="row" style={{ gap: 6 }}>
+              <button
+                type="button"
+                className="ghost"
+                style={{
+                  flex: 1,
+                  justifyContent: "flex-start",
+                  padding: "4px 6px",
+                  fontSize: 12,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+                onClick={() => setMobileBriefOpen((v) => !v)}
+              >
+                <code>
+                  {ctf ? "CTF" : "M"}
+                  {String(ctf ? ctfNumber(id) : missionNumber(id)).padStart(
+                    3,
+                    "0",
+                  )}
+                </code>
+                <span
+                  style={{
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {m.title}
+                </span>
+                <small className="push">
+                  {mobileBriefOpen ? "▲閉じる" : "▼任務"}
+                </small>
+              </button>
+              {detectedFlag && (
+                <button
+                  type="button"
+                  className="primary"
+                  style={{ padding: "4px 8px", fontSize: 11, flexShrink: 0 }}
+                  onClick={() => {
+                    F(detectedFlag);
+                    setMobileBriefOpen(true);
+                  }}
+                >
+                  FLAGセット
+                </button>
+              )}
+            </div>
+            {mobileBriefOpen && (
+              <div className="mobile-mission-body">
+                <p style={{ margin: "6px 0", fontSize: 12 }}>{m.story}</p>
+                {ctf && (
+                  <form
+                    className="row"
+                    style={{ gap: 6 }}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      grade(r.v.history);
+                    }}
+                  >
+                    <input
+                      style={{ flex: 1, minWidth: 0, padding: "6px 8px" }}
+                      placeholder="STUDY{...}"
+                      value={flag}
+                      onChange={(e) => F(e.target.value)}
+                    />
+                    <button className="primary" style={{ padding: "6px 10px" }}>
+                      提出
+                    </button>
+                  </form>
+                )}
+                {msg && (
+                  <small className="error" style={{ display: "block", marginTop: 4 }}>
+                    {msg}
+                  </small>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        <nav className="lab-app-nav">
+          {m && (
+            <button
+              className="desktop-only"
+              onClick={() => B(left ? 0 : 23)}
+            >
+              ◧
+            </button>
+          )}
           {icons.slice(0, 4).map((Icon, i) => (
             <button
               key={i}
@@ -1082,8 +1227,14 @@ export function Lab({
               {apps[i]}
             </button>
           ))}
-          <button onClick={() => R(right ? 0 : 26)}>◨</button>
           <button
+            className="desktop-only"
+            onClick={() => R(right ? 0 : 26)}
+          >
+            ◨
+          </button>
+          <button
+            className="desktop-only"
             onClick={() => {
               B(0);
               R(0);
@@ -1093,7 +1244,10 @@ export function Lab({
             <Maximize />
           </button>
         </nav>
-        <nav style={{ display: tab ? "none" : "flex", background: "#0b1421" }}>
+        <nav
+          className="desktop-only"
+          style={{ display: tab ? "none" : "flex", background: "#0b1421" }}
+        >
           {Array.from({ length: tabs }, (_, j) => (
             <button
               className={session === j ? "active" : ""}
@@ -1136,7 +1290,7 @@ export function Lab({
           </div>
         ))}
         {tab !== 0 && <div className="pane">{render(tab)}</div>}
-        <nav>
+        <nav className="lab-bottom-nav">
           <button disabled={!index} onClick={() => I(index - 1)}>
             <Undo />
           </button>
@@ -1147,6 +1301,7 @@ export function Lab({
             <Redo />
           </button>
           <button
+            className="desktop-only"
             disabled={states.length < 2}
             onClick={() => {
               if (!replay) I(0);
@@ -1155,8 +1310,14 @@ export function Lab({
           >
             {replay ? "停止" : "Replay"}
           </button>
-          <button onClick={() => set(storage + "snap", r)}>Snapshot</button>
           <button
+            className="desktop-only"
+            onClick={() => set(storage + "snap", r)}
+          >
+            Snapshot
+          </button>
+          <button
+            className="desktop-only"
             onClick={async () => {
               const s = await get(storage + "snap");
               if (s) {
@@ -1170,7 +1331,9 @@ export function Lab({
           {!m ? (
             <button onClick={restart}>Reset</button>
           ) : (
-            <button onClick={() => setIntro(true)}>解説スライド</button>
+            <button className="desktop-only" onClick={() => setIntro(true)}>
+              解説スライド
+            </button>
           )}
           <small>{msg || r.v.cwd}</small>
         </nav>
@@ -1178,7 +1341,7 @@ export function Lab({
       {right > 0 && (
         <>
           {grip(false)}
-          <div className="side" style={{ width: right + "%" }}>
+          <div className="side side-guide" style={{ width: right + "%" }}>
             <nav>
               {apps.slice(4).map((a, i) => (
                 <button

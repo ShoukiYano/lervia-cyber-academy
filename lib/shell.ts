@@ -3,7 +3,29 @@ import { matches } from "./glob";
 import { isLesson, replay, replayOptions } from "./replay";
 export const home = "/home/student";
 export type Files = Record<string, string | null>;
-export function initial(extra: Files = {}) {
+export type InitialOptions = {
+  modes?: Record<string, string>;
+  trash?: Record<string, string>;
+  env?: Record<string, string>;
+};
+function expandTrSet(raw: string): string {
+  const s = raw.replaceAll("\\n", "\n").replaceAll("\\t", "\t");
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    if (i + 2 < s.length && s[i + 1] === "-") {
+      const start = s.charCodeAt(i);
+      const end = s.charCodeAt(i + 2);
+      if (start <= end && end - start <= 128) {
+        for (let c = start; c <= end; c++) out += String.fromCharCode(c);
+        i += 2;
+        continue;
+      }
+    }
+    out += s[i];
+  }
+  return out;
+}
+export function initial(extra: Files = {}, opts?: InitialOptions) {
   const files: Files = {
     "/": null,
     "/home": null,
@@ -29,8 +51,33 @@ export function initial(extra: Files = {}) {
     "checks.log": "name ACCEPT\nlength REJECT",
     "dispatch.txt": "incident summary\nQ0FTRS0xNw==",
     ...extra,
-  }))
-    files[home + "/" + k] = v;
+  })) {
+    const full = k.startsWith("/") ? k : home + "/" + k;
+    const segs = full.split("/").filter(Boolean);
+    let acc = "";
+    for (let i = 0; i < segs.length - 1; i++) {
+      acc += "/" + segs[i];
+      if (!Object.hasOwn(files, acc)) files[acc] = null;
+    }
+    files[full] = v;
+  }
+  const mode: Record<string, string> = {};
+  if (opts?.modes) {
+    for (const [k, m] of Object.entries(opts.modes)) {
+      const full = k.startsWith("/") ? k : home + "/" + k;
+      mode[full] = m;
+    }
+  }
+  const trash: Record<
+    string,
+    { body: string; mode: string; owner: string; group: string }
+  > = {};
+  if (opts?.trash) {
+    for (const [k, body] of Object.entries(opts.trash)) {
+      const full = k.startsWith("/") ? k : home + "/" + k;
+      trash[full] = { body, mode: "644", owner: "student", group: "student" };
+    }
+  }
   return {
     files,
     cwd: home,
@@ -45,19 +92,18 @@ export function initial(extra: Files = {}) {
           log?: string;
           services?: import("./labs/operations").Health[];
         },
-    env: { USER: "student", HOME: home, HOSTNAME: "study" } as Record<
-      string,
-      string
-    >,
+    env: {
+      USER: "student",
+      HOME: home,
+      HOSTNAME: "study",
+      ...(opts?.env || {}),
+    } as Record<string, string>,
     savedReports: {} as Record<string, string>,
-    trash: {} as Record<
-      string,
-      { body: string; mode: string; owner: string; group: string }
-    >,
+    trash,
     owners: {} as Record<string, string>,
     groups: {} as Record<string, string>,
     mask: "022",
-    mode: {} as Record<string, string>,
+    mode,
     commandCount: 0 as number | undefined,
     history: [] as string[],
     jobs: ["1 init", "42 terminal", "78 observer"],
@@ -327,6 +373,7 @@ export function execute(
         "base64",
         "xxd",
         "sort",
+        "uniq",
         "mkdir",
         "rm",
         "ip",
@@ -343,13 +390,14 @@ export function execute(
         if (x.startsWith("-")) {
           const options: Record<string, string> = {
             ls: "al",
-            grep: "inv",
+            grep: "invr",
             wc: "lwc",
             head: "n",
             tail: "n",
             base64: "d",
             xxd: "rp",
             sort: "r",
+            uniq: "ucd",
             mkdir: "p",
             rm: "",
             ip: "",
@@ -495,6 +543,43 @@ export function execute(
       case "grep": {
         if (!x) fail("検索語が必要です");
         const fold = (s: string) => (opt("i") ? s.toLowerCase() : s);
+        if (opt("r")) {
+          const roots = a.slice(1).length ? a.slice(1) : ["."];
+          const hits: string[] = [];
+          for (const rootArg of roots) {
+            const rootPath = resolve(rootArg);
+            check(rootPath);
+            const candidates = Object.keys(f)
+              .filter(
+                (k) =>
+                  f[k] !== null &&
+                  (k === rootPath ||
+                    k.startsWith(rootPath === "/" ? "/" : rootPath + "/")),
+              )
+              .sort();
+            for (const filePath of candidates) {
+              let content: string;
+              try {
+                content = read(filePath);
+              } catch {
+                continue;
+              }
+              const rel = filePath.startsWith(v.cwd + "/")
+                ? filePath.slice(v.cwd.length + 1)
+                : filePath;
+              content.split("\n").forEach((l, idx) => {
+                const hit = fold(l).includes(fold(x)) !== opt("v");
+                if (hit) {
+                  hits.push(
+                    rel + ":" + (opt("n") ? idx + 1 + ":" : "") + l,
+                  );
+                }
+              });
+            }
+          }
+          if (!hits.length) v.status = 1;
+          return hits.join("\n");
+        }
         const r = src(a.slice(1))
           .split("\n")
           .flatMap((l, i) => {
@@ -508,15 +593,25 @@ export function execute(
       }
       case "sort": {
         const l = src().split("\n");
-        trace.push("整列前 " + l.join(" → "));
+        trace.push("整列前 " + l.slice(0, 20).join(" → "));
         l.sort();
         return (opt("r") ? l.reverse() : l).join("\n");
       }
-      case "uniq":
-        return src()
-          .split("\n")
-          .filter((l, i, b) => !i || b[i - 1] !== l)
+      case "uniq": {
+        const lines = src().split("\n");
+        const groups: { line: string; count: number }[] = [];
+        for (const l of lines) {
+          const prev = groups.at(-1);
+          if (prev && prev.line === l) prev.count += 1;
+          else groups.push({ line: l, count: 1 });
+        }
+        let filtered = groups;
+        if (opt("u")) filtered = filtered.filter((g) => g.count === 1);
+        else if (opt("d")) filtered = filtered.filter((g) => g.count > 1);
+        return filtered
+          .map((g) => (opt("c") ? `${g.count} ${g.line}` : g.line))
           .join("\n");
+      }
       case "wc": {
         const s = src(),
           n = [
@@ -547,17 +642,31 @@ export function execute(
         if (!m || m[2].length > 32) fail("sed s/A/B/g FILE");
         return src(a.slice(1)).split(m[1]).join(m[2]);
       }
-      case "tr":
+      case "tr": {
+        if (x === "-d") {
+          const delSet = new Set(expandTrSet(y || ""));
+          return [...pipe].filter((b) => !delSet.has(b)).join("");
+        }
+        const from = expandTrSet(x || "");
+        const to = expandTrSet(y || "");
         return [...pipe]
-          .map((b) => (x.includes(b) ? y[x.indexOf(b)] || b : b))
+          .map((b) => {
+            const idx = from.indexOf(b);
+            return idx >= 0 ? to[Math.min(idx, to.length - 1)] ?? b : b;
+          })
           .join("");
+      }
       case "diff": {
-        const l = read(q).split("\n");
-        return read(p)
-          .split("\n")
-          .map((s, i) => (s === l[i] ? "" : "< " + s + "\n> " + (l[i] || "")))
-          .filter(Boolean)
-          .join("\n");
+        const aLines = read(p).split("\n");
+        const bLines = read(q).split("\n");
+        const len = Math.max(aLines.length, bLines.length);
+        const outLines: string[] = [];
+        for (let i = 0; i < len; i++) {
+          if (aLines[i] !== bLines[i]) {
+            outLines.push(`< ${aLines[i] ?? ""}\n> ${bLines[i] ?? ""}`);
+          }
+        }
+        return outLines.join("\n");
       }
       case "echo":
         return a.join(" ");
@@ -706,7 +815,9 @@ export function execute(
         if (opt("d") || opt("r"))
           return new TextDecoder().decode(
             c === "base64"
-              ? Uint8Array.from(atob(s), (b) => b.charCodeAt(0))
+              ? Uint8Array.from(atob(s.replace(/\s+/g, "")), (b) =>
+                  b.charCodeAt(0),
+                )
               : Uint8Array.from(s.match(/[a-f0-9]{2}/gi) || [], (b) =>
                   parseInt(b, 16),
                 ),

@@ -3,7 +3,8 @@ import { z } from "zod";
 import { createHmac, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { initial, execute } from "../../../lib/shell";
-import { all, isCTF, passed, xp } from "../../../lib/course";
+import { all, ctfNumber, isCTF, passed, xp } from "../../../lib/course";
+import { buildCtfScenario } from "../../../lib/ctf";
 import {
   isSuspiciousCtfSpeed,
   type AlertKind,
@@ -111,34 +112,13 @@ export async function POST(req: Request) {
       id = subject + "-" + i + "-" + stamp;
     const answer = "STUDY{" + sign("flag" + id).slice(0, 12) + "}";
     if (!ticket) {
-      const file = [
-        ".memo",
-        "note.txt",
-        "event.log",
-        "code.txt",
-        "hex.txt",
-        "night.log",
-        "net.log",
-        "change.log",
-        ".vault",
-        "incident.log",
-      ][i - 30];
-      const b = Buffer.from(answer).toString("base64");
-      const text = [
-        answer,
-        "archive\n" + answer,
-        "INFO online\n".repeat(120) + "ALERT " + answer + "\nINFO end",
-        b,
-        Buffer.from(answer).toString("hex"),
-        "15:00 normal\n03:11 " + answer,
-        "ALLOW local\nDENY " + answer,
-        "READ docs\nMODIFY " + answer,
-        b,
-        "incident 07\n" + b,
-      ][i - 30];
+      const scenario = buildCtfScenario(i, answer, sign("decoy" + id));
       rememberIssuedFlag(answer, user.id, i);
       return Response.json({
-        files: { [file]: text },
+        files: scenario.files,
+        modes: scenario.modes,
+        trash: scenario.trash,
+        env: scenario.env,
         ticket: stamp + "." + sign(id),
       });
     }
@@ -158,7 +138,7 @@ export async function POST(req: Request) {
         user.id,
         "SPEED_ANOMALY",
         "medium",
-        `CTF #${i - 29} を ${Math.round(elapsedMs / 100) / 10} 秒でクリアしました。`,
+        `CTF #${ctfNumber(i)} を ${Math.round(elapsedMs / 100) / 10} 秒でクリアしました。`,
         { lesson: i, elapsedMs },
       );
     } else if (!ok && typeof flag === "string") {
@@ -169,7 +149,7 @@ export async function POST(req: Request) {
           user.id,
           "FLAG_REUSE",
           "high",
-          `別ユーザーに発行された CTF #${reused.lesson - 29} のFLAGが提出されました。`,
+          `別ユーザーに発行された CTF #${ctfNumber(reused.lesson)} のFLAGが提出されました。`,
           { lesson: i, originalOwner: reused.owner },
         );
       }
