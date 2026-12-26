@@ -4,7 +4,7 @@ import { findMachine, MACHINE_CATALOG } from "../../../lib/machines/catalog";
 import {
   deriveMachineFlag,
   emptyMachinesState,
-  runMachineCommand,
+  runMachineCommandWithState,
   type MachinesState,
 } from "../../../lib/machines/engine";
 import { getRuntimeProvider } from "../../../lib/runtime-provider";
@@ -23,10 +23,12 @@ const postSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("spawn"), slug: z.string().min(1).max(40) }),
   z.object({ action: z.literal("extend") }),
   z.object({ action: z.literal("terminate") }),
+  z.object({ action: z.literal("ws_ticket") }),
   z.object({
     action: z.literal("exec"),
     slug: z.string().min(1).max(40),
     command: z.string().max(300),
+    cwd: z.string().max(200).optional(),
   }),
   z.object({
     action: z.literal("submit"),
@@ -188,17 +190,40 @@ export async function POST(req: Request) {
     if (state.active) {
       await provider.terminate(state.active).catch(() => null);
     }
+    const userFlag = deriveMachineFlag(user.id, spec.slug, "user");
+    const rootFlag = deriveMachineFlag(user.id, spec.slug, "root");
     const instance = await provider.spawn({
       ownerId: user.id,
       machineSlug: spec.slug,
+      provision: {
+        machineName: spec.name,
+        userCluePath: spec.userCluePath,
+        userArtifact: spec.userArtifact.replaceAll("{{USER_FLAG}}", userFlag),
+        rootCluePath: spec.rootCluePath,
+        rootArtifact: spec.rootArtifact.replaceAll("{{ROOT_FLAG}}", rootFlag),
+      },
     });
     state.active = instance;
     await saveState(db, user.id, state, version);
+    const wsTerminalUrl = await provider
+      .issueWsTerminalUrl(instance)
+      .catch(() => null);
     return Response.json({
       ok: true,
       active: state.active,
+      wsTerminalUrl,
       message: `${spec.name} を起動しました（${instance.connection.targetIp}）。`,
     });
+  }
+
+  if (body.action === "ws_ticket") {
+    if (!state.active || state.active.expiresAt <= Date.now()) {
+      return jsonError("起動中のマシンがありません。", 409);
+    }
+    const wsTerminalUrl = await provider
+      .issueWsTerminalUrl(state.active)
+      .catch(() => null);
+    return Response.json({ ok: true, wsTerminalUrl });
   }
 
   if (body.action === "extend") {
@@ -233,13 +258,20 @@ export async function POST(req: Request) {
       return jsonError("先にこのマシンを起動してください。", 409);
     }
     const rootUnlocked = Boolean(state.progress[spec.slug]?.userSolvedAt);
-    const output = runMachineCommand(
+    const execResult = runMachineCommandWithState(
       spec,
       user.id,
       rootUnlocked,
       body.command,
+      body.cwd || "/home/student",
+      state.active.connection.targetIp,
     );
-    return Response.json({ ok: true, output });
+    return Response.json({
+      ok: true,
+      output: execResult.output,
+      cwd: execResult.cwd,
+      paths: execResult.paths,
+    });
   }
 
   if (body.action === "submit") {

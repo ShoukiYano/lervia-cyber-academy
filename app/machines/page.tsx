@@ -1,11 +1,13 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowLeft,
   CheckCircle,
   Clock,
   Cpu,
+  Download,
   Flag,
   Lock,
   Play,
@@ -17,6 +19,11 @@ import {
 import { db } from "../labs/client";
 import type { RuntimeInstance, RuntimeProviderKind } from "../../lib/runtime-provider";
 import "./machines.css";
+
+const MachineTerminal = dynamic(
+  () => import("./terminal-box").then((m) => m.MachineTerminal),
+  { ssr: false },
+);
 
 type MachineView = {
   id: number;
@@ -59,11 +66,9 @@ export default function MachinesArenaPage() {
   const [osFilter, setOsFilter] = useState("ALL");
 
   // Terminal & flag inputs
-  const [cmd, setCmd] = useState("");
-  const [termLines, setTermLines] = useState<string[]>([]);
+  const [wsUrl, setWsUrl] = useState<string | null>(null);
   const [userFlagInput, setUserFlagInput] = useState("");
   const [rootFlagInput, setRootFlagInput] = useState("");
-  const termEndRef = useRef<HTMLDivElement>(null);
 
   const getToken = useCallback(async () => {
     const session = (await db?.auth.getSession())?.data.session;
@@ -99,10 +104,6 @@ export default function MachinesArenaPage() {
     void load();
   }, [load]);
 
-  useEffect(() => {
-    termEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [termLines]);
-
   async function callApi(payload: object) {
     const token = await getToken();
     const res = await fetch("/api/machines", {
@@ -117,6 +118,42 @@ export default function MachinesArenaPage() {
     return { ok: res.ok, json };
   }
 
+  async function downloadVpnConfig() {
+    if (busy) return;
+    setBusy(true);
+    setStatus("");
+    try {
+      const token = await getToken();
+      const res = await fetch("/api/machines/vpn", {
+        headers: { Authorization: "Bearer " + token },
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setStatus(err.message || "WireGuard 設定ファイルの取得に失敗しました。");
+        return;
+      }
+      const isLive = res.headers.get("X-VPN-Live") === "true";
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "study-academy-wg.conf";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setStatus(
+        isLive
+          ? "あなた専用の WireGuard 設定ファイル（study-academy-wg.conf）をダウンロードしました。WireGuard で有効化してローカル端末から接続できます。"
+          : "WireGuard テンプレート（study-academy-wg.conf）をダウンロードしました。実コンテナへ接続するには orchestrator/ で docker compose up -d --build を実行し .env.local を設定してください。",
+      );
+    } catch {
+      setStatus("通信エラーにより WireGuard 設定を取得できませんでした。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function spawnMachine(slug: string) {
     if (busy) return;
     setBusy(true);
@@ -128,14 +165,17 @@ export default function MachinesArenaPage() {
         return;
       }
       setData((prev) => (prev ? { ...prev, active: json.active } : prev));
-      setTermLines([
-        `[*] Instance spawned via ${json.active.provider} (isolated per user)`,
-        `[*] Target: ${json.active.connection.hostname} (${json.active.connection.targetIp})`,
-        `[*] Type 'help' or 'cat /home/student/README.txt' to start Stage 1 audit.`,
-      ]);
+      setWsUrl(json.wsTerminalUrl || null);
       setStatus(json.message || "マシンを起動しました。");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function reconnectWs() {
+    const { ok, json } = await callApi({ action: "ws_ticket" });
+    if (ok && json.wsTerminalUrl) {
+      setWsUrl(json.wsTerminalUrl);
     }
   }
 
@@ -160,7 +200,7 @@ export default function MachinesArenaPage() {
       const { ok, json } = await callApi({ action: "terminate" });
       if (ok) {
         setData((prev) => (prev ? { ...prev, active: null } : prev));
-        setTermLines((prev) => [...prev, "[*] Instance terminated."]);
+        setWsUrl(null);
       }
       setStatus(json.message || "");
     } finally {
@@ -168,30 +208,20 @@ export default function MachinesArenaPage() {
     }
   }
 
-  async function runCommand(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!selectedSlug || !cmd.trim() || busy) return;
-    const raw = cmd.trim();
-    setCmd("");
-    if (raw === "clear") {
-      setTermLines([]);
-      return;
-    }
-    setBusy(true);
-    try {
-      const { ok, json } = await callApi({
-        action: "exec",
-        slug: selectedSlug,
-        command: raw,
-      });
-      setTermLines((prev) => [
-        ...prev,
-        `student@${selectedSlug}:~$ ${raw}`,
-        ok ? String(json.output || "") : `[error] ${json.message || "実行できませんでした"}`,
-      ]);
-    } finally {
-      setBusy(false);
-    }
+  async function execInMachine(command: string, cwd: string) {
+    if (!selectedSlug) return { ok: false, output: "マシンが未選択です。" };
+    const { ok, json } = await callApi({
+      action: "exec",
+      slug: selectedSlug,
+      command,
+      cwd,
+    });
+    return {
+      ok,
+      output: ok ? String(json.output || "") : `[error] ${json.message || "実行できませんでした"}`,
+      cwd: typeof json.cwd === "string" ? json.cwd : undefined,
+      paths: Array.isArray(json.paths) ? (json.paths as string[]) : undefined,
+    };
   }
 
   async function submitFlag(stage: "user" | "root") {
@@ -214,16 +244,8 @@ export default function MachinesArenaPage() {
         );
         if (stage === "user") {
           setUserFlagInput("");
-          setTermLines((prev) => [
-            ...prev,
-            "[+] Stage 1 (User Flag) verified! Stage 2 (Root/System audit) is now unlocked.",
-          ]);
         } else {
           setRootFlagInput("");
-          setTermLines((prev) => [
-            ...prev,
-            "[+] Stage 2 (Root Flag) verified! Machine Pwned & Remediation Guide unlocked.",
-          ]);
         }
       }
     } finally {
@@ -282,9 +304,34 @@ export default function MachinesArenaPage() {
             </div>
           </div>
           <div className="push row wrap">
-            <code>User Flag: {solvedUsers} / 30</code>
-            <code>Root Flag: {solvedRoots} / 30</code>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => void downloadVpnConfig()}
+            >
+              <Download size={15} />
+              WireGuard 設定 (.conf) をダウンロード
+            </button>
+            <code>User: {solvedUsers}/30</code>
+            <code>Root: {solvedRoots}/30</code>
           </div>
+          <details style={{ width: "100%" }}>
+            <summary>ローカル端末（Kali / WSL / Windows / macOS）から接続する手順</summary>
+            <div style={{ marginTop: 8, fontSize: 13 }}>
+              <p style={{ margin: "4px 0" }}>
+                1. 上のボタンから <code>study-academy-wg.conf</code> をダウンロードし、WireGuard で有効化します（Linux/WSL:{" "}
+                <code>sudo wg-quick up ./study-academy-wg.conf</code>）。
+              </p>
+              <p style={{ margin: "4px 0" }}>
+                2. マシンを起動し、自分のローカル端末から表示された IP（例:{" "}
+                <code>{data.active?.connection.targetIp || "10.10.42.x"}</code>）へ直接アクセスします：
+              </p>
+              <pre style={{ margin: "6px 0" }}>
+                {`nmap -sV ${data.active?.connection.targetIp || "10.10.42.x"}\nssh student@${data.active?.connection.targetIp || "10.10.42.x"}   # 初期パスワード: study1234`}
+              </pre>
+            </div>
+          </details>
         </div>
       )}
 
@@ -316,6 +363,32 @@ export default function MachinesArenaPage() {
           </div>
 
           <p>{selected.summary}</p>
+
+          {selected.slug === "beacon" && (
+            <details
+              open
+              className="card"
+              style={{ marginBottom: 14, borderColor: "#41dfff" }}
+            >
+              <summary>
+                <strong>🔰 はじめての方へ：1台目「Beacon」手取り足取り4ステップガイド</strong>
+              </summary>
+              <ol style={{ marginTop: 10, paddingLeft: 20, color: "#c5d7ee", fontSize: 13 }}>
+                <li style={{ margin: "6px 0" }}>
+                  まず下の <strong>「マシンを起動」</strong> を押します（あなた専用の隔離環境が起動します）。
+                </li>
+                <li style={{ margin: "6px 0" }}>
+                  左の黒い端末をクリックして <code>nmap</code> ボタンを押すか、<code>find</code> と打って Enter を押し、調査できるファイル一覧を確認します。
+                </li>
+                <li style={{ margin: "6px 0" }}>
+                  <code>cat /var/www/html/backup.conf</code> と入力すると <code>STUDY&#123;user_...&#125;</code> が表示されます。それを右側の <strong>Stage 1: User Flag</strong> に貼り付けて「提出」します。
+                </li>
+                <li style={{ margin: "6px 0" }}>
+                  Stage 2 が解放されたら、<code>sudo -l</code> と <code>cat /etc/sudoers.d/maint</code> を実行し、表示された <code>STUDY&#123;root_...&#125;</code> を <strong>Stage 2: Root Flag</strong> に提出すれば完全攻略です！
+                </li>
+              </ol>
+            </details>
+          )}
 
           <div className="ma-banner">
             {isSelectedRunning && data?.active ? (
@@ -363,31 +436,17 @@ export default function MachinesArenaPage() {
               <div className="bar row">
                 <Terminal size={15} />
                 <small>
-                  {selected.slug}.lab.internal — 仮想監査端末（{selected.services.join(" / ")}）
+                  {selected.slug}.lab.internal — ブラウザ内 Linux 端末（{selected.services.join(" / ")}）
                 </small>
               </div>
-              <div className="ma-term-out">
-                {termLines.length === 0
-                  ? "マシンを起動すると、ここで監査コマンド（help / ls / cat / grep / find / id / sudo -l / ss / env）を実行できます。"
-                  : termLines.join("\n")}
-                <div ref={termEndRef} />
-              </div>
-              <form className="ma-term-in" onSubmit={runCommand}>
-                <input
-                  aria-label="監査コマンド入力"
-                  disabled={!isSelectedRunning || busy}
-                  value={cmd}
-                  onChange={(e) => setCmd(e.target.value)}
-                  placeholder={
-                    isSelectedRunning
-                      ? "例: help / find / cat /home/student/README.txt"
-                      : "先にマシンを起動してください"
-                  }
-                />
-                <button className="primary" disabled={!isSelectedRunning || busy}>
-                  実行
-                </button>
-              </form>
+              <MachineTerminal
+                slug={selected.slug}
+                targetIp={data?.active?.connection.targetIp || "10.10.42.10"}
+                running={isSelectedRunning}
+                wsUrl={isSelectedRunning ? wsUrl : null}
+                onExec={execInMachine}
+                onReconnectWs={() => void reconnectWs()}
+              />
             </section>
 
             <section>
@@ -525,7 +584,11 @@ export default function MachinesArenaPage() {
                 onClick={() => {
                   setSelectedSlug(m.slug);
                   setStatus("");
-                  setTermLines([]);
+                  if (data?.active?.machineSlug === m.slug) {
+                    void reconnectWs();
+                  } else {
+                    setWsUrl(null);
+                  }
                 }}
               >
                 <div className="row" style={{ width: "100%" }}>

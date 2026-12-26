@@ -2,8 +2,18 @@ import { describe, it, expect } from "vitest";
 import { findMachine, MACHINE_CATALOG } from "../lib/machines/catalog";
 import {
   deriveMachineFlag,
+  explainTerminalError,
   runMachineCommand,
+  runMachineCommandWithState,
 } from "../lib/machines/engine";
+import {
+  DIAGNOSTIC_QUESTIONS,
+  ONBOARDING_STEPS,
+  POST_TEST_QUESTIONS,
+  recommendTrackMessage,
+  scoreDiagnostic,
+  scorePostTest,
+} from "../lib/onboarding";
 import {
   BrowserSimRuntimeProvider,
   getRuntimeProvider,
@@ -63,5 +73,73 @@ describe("practice machines (30 two-stage User/Root labs)", () => {
     const health = await provider.healthCheck();
     expect(health.ok).toBe(true);
     expect(getRuntimeProvider().kind).toBe("browser-sim");
+
+    const vpn = await provider.getVpnProfile("user-a");
+    expect(vpn.filename).toBe("study-academy-wg.conf");
+    expect(vpn.subnet).toBe("10.10.0.0/16");
+    expect(vpn.config).toContain("[Interface]");
+    expect(vpn.config).toContain("AllowedIPs = 10.10.0.0/16");
+    expect(await provider.issueWsTerminalUrl(instA)).toBeNull();
+  });
+
+  it("supports cd, pwd, relative cat, and nmap in interactive machine shell", () => {
+    const spec = findMachine("beacon")!;
+    const cdRes = runMachineCommandWithState(
+      spec,
+      "user-a",
+      false,
+      "cd /var/www/html",
+    );
+    expect(cdRes.cwd).toBe("/var/www/html");
+    expect(cdRes.output).toBe("");
+
+    const pwdRes = runMachineCommandWithState(
+      spec,
+      "user-a",
+      false,
+      "pwd",
+      cdRes.cwd,
+    );
+    expect(pwdRes.output).toBe("/var/www/html");
+
+    const catRes = runMachineCommandWithState(
+      spec,
+      "user-a",
+      false,
+      "cat backup.conf",
+      cdRes.cwd,
+    );
+    expect(catRes.output).toContain("STUDY{user_");
+
+    const nmapRes = runMachineCommandWithState(
+      spec,
+      "user-a",
+      false,
+      "nmap 10.10.42.186",
+    );
+    expect(nmapRes.output).toContain("80/tcp");
+    expect(nmapRes.output).toContain("22/tcp");
+  });
+
+  it("scores beginner diagnostic and post-test and explains terminal errors in Japanese", () => {
+    expect(ONBOARDING_STEPS).toHaveLength(5);
+    const perfectAnswers = Object.fromEntries(
+      DIAGNOSTIC_QUESTIONS.map((q) => [q.id, q.answer]),
+    );
+    const scored = scoreDiagnostic(perfectAnswers);
+    expect(scored.score).toBe(DIAGNOSTIC_QUESTIONS.length);
+    expect(recommendTrackMessage(0)).toContain("STEP 02");
+    expect(recommendTrackMessage(5)).toContain("STEP 05");
+
+    const postAnswers = Object.fromEntries(
+      POST_TEST_QUESTIONS.map((q) => [q.id, q.answer]),
+    );
+    expect(scorePostTest(postAnswers).score).toBe(POST_TEST_QUESTIONS.length);
+
+    expect(
+      explainTerminalError("cat: missing.txt: No such file or directory"),
+    ).toContain("やさしい解説");
+    expect(explainTerminalError("foo: command not found")).toContain("help");
+    expect(explainTerminalError("normal output")).toBeNull();
   });
 });

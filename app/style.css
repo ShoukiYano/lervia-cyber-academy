@@ -292,6 +292,36 @@ a {
 .legal li {
   margin: 6px 0;
 }
+.certificate-sheet {
+  background: linear-gradient(145deg, #0d1d33, #091322);
+  border: 2px solid #41dfff;
+  border-radius: 14px;
+  padding: 28px;
+}
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .certificate-sheet {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border: 2px solid #1e3a8a !important;
+    box-shadow: none !important;
+  }
+  .certificate-sheet strong,
+  .certificate-sheet code,
+  .certificate-sheet .tag {
+    color: #1e3a8a !important;
+  }
+  .certificate-sheet p,
+  .certificate-sheet small {
+    color: #374151 !important;
+  }
+}
 .blink {
   animation: blink 1s steps(2) infinite;
 }

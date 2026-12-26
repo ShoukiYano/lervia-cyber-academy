@@ -631,6 +631,13 @@ function Academy() {
             <div className="shell">
               <aside>
                 <button
+                  className="primary"
+                  onClick={() => location.assign("/start")}
+                >
+                  <Route />
+                  はじめてガイド
+                </button>
+                <button
                   className="active"
                   onClick={() => location.assign("/v2")}
                 >
@@ -697,6 +704,18 @@ function Academy() {
                 {msg && <p>{msg}</p>}
                 {page === 0 && (
                   <>
+                    <button
+                      className="rowcard"
+                      style={{ borderColor: "#268bff", background: "#102542" }}
+                      onClick={() => location.assign("/start")}
+                    >
+                      <Route color="#41dfff" />
+                      <b>未経験者向け 一本道ガイド（まずはここから）</b>
+                      <span className="hide">
+                        3分スキル診断 → Linux基礎 → 仮想ラボ → 実践マシンを迷わず進む
+                      </span>
+                      <ArrowRight className="push" />
+                    </button>
                     <button
                       className="rowcard"
                       style={{ borderColor: "#426c65", background: "#132938" }}

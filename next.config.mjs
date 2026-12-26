@@ -12,13 +12,25 @@ function supabaseOrigins() {
   }
 }
 
+function orchestratorWsOrigins() {
+  const raw = process.env.LAB_ORCHESTRATOR_URL;
+  if (!raw) return "ws://127.0.0.1:4400 ws://localhost:4400";
+  try {
+    const u = new URL(raw);
+    const wsProtocol = u.protocol === "https:" ? "wss:" : "ws:";
+    return `${wsProtocol}//${u.host} ws://127.0.0.1:4400 ws://localhost:4400`;
+  } catch {
+    return "ws://127.0.0.1:4400 ws://localhost:4400";
+  }
+}
+
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self' https://*.supabase.co wss://*.supabase.co ${supabaseOrigins()}`.trim(),
+  `connect-src 'self' https://*.supabase.co wss://*.supabase.co ${supabaseOrigins()} ${orchestratorWsOrigins()}`.trim(),
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

@@ -29,10 +29,27 @@ export type RuntimeInstance = {
   connection: RuntimeConnection;
 };
 
+export type SpawnProvision = {
+  machineName: string;
+  userCluePath: string;
+  userArtifact: string;
+  rootCluePath: string;
+  rootArtifact: string;
+};
+
 export type SpawnRequest = {
   ownerId: string;
   machineSlug: string;
   ttlMs?: number;
+  provision?: SpawnProvision;
+};
+
+export type VpnProfile = {
+  filename: string;
+  clientIp: string;
+  subnet: string;
+  config: string;
+  live: boolean;
 };
 
 export type ExecResult = {
@@ -52,6 +69,8 @@ export interface LabRuntimeProvider {
   spawn(req: SpawnRequest): Promise<RuntimeInstance>;
   extend(instance: RuntimeInstance, extraMs: number): Promise<RuntimeInstance>;
   terminate(instance: RuntimeInstance): Promise<void>;
+  getVpnProfile(ownerId: string): Promise<VpnProfile>;
+  issueWsTerminalUrl(instance: RuntimeInstance): Promise<string | null>;
   healthCheck(): Promise<{ ok: boolean; provider: RuntimeProviderKind; note: string }>;
 }
 
@@ -99,6 +118,42 @@ export class BrowserSimRuntimeProvider implements LabRuntimeProvider {
   async terminate(_instance: RuntimeInstance): Promise<void> {
     // Stateless simulation: instance record is cleared by the session store.
     void _instance;
+  }
+
+  async getVpnProfile(ownerId: string): Promise<VpnProfile> {
+    const octet =
+      10 +
+      (Array.from(ownerId).reduce((a, c) => a + c.charCodeAt(0), 0) % 230);
+    const clientIp = `10.13.13.${octet}`;
+    const config = [
+      "# STUDY CYBER ACADEMY — WireGuard 接続テンプレート",
+      "# 現在 LAB_RUNTIME_PROVIDER=browser-sim のためテンプレートを出力しています。",
+      "# ローカル端末から実際に接続するには orchestrator/ で docker compose up -d --build を実行し、",
+      "# .env.local に LAB_RUNTIME_PROVIDER=cloud-wireguard-ws と LAB_ORCHESTRATOR_URL を設定してから再ダウンロードしてください。",
+      "[Interface]",
+      "PrivateKey = <AUTO_GENERATED_WHEN_ORCHESTRATOR_CONNECTED>",
+      `Address = ${clientIp}/32`,
+      "DNS = 1.1.1.1",
+      "",
+      "[Peer]",
+      "PublicKey = <WIREGUARD_SERVER_PUBLIC_KEY>",
+      "Endpoint = 127.0.0.1:51820",
+      "AllowedIPs = 10.10.0.0/16",
+      "PersistentKeepalive = 25",
+      "",
+    ].join("\n");
+    return {
+      filename: "study-academy-wg.conf",
+      clientIp,
+      subnet: "10.10.0.0/16",
+      config,
+      live: false,
+    };
+  }
+
+  async issueWsTerminalUrl(_instance: RuntimeInstance): Promise<string | null> {
+    void _instance;
+    return null;
   }
 
   async healthCheck() {
@@ -180,6 +235,32 @@ export class RemoteContainerRuntimeProvider implements LabRuntimeProvider {
         headers: this.headers(),
       },
     );
+  }
+
+  async getVpnProfile(ownerId: string): Promise<VpnProfile> {
+    const res = await fetch(`${this.endpoint}/vpn/profile`, {
+      method: "POST",
+      headers: this.headers(),
+      body: JSON.stringify({ ownerId }),
+    });
+    if (!res.ok) {
+      throw new Error(`Remote VPN profile fetch failed (${res.status})`);
+    }
+    const data = (await res.json()) as Omit<VpnProfile, "live">;
+    return { ...data, live: true };
+  }
+
+  async issueWsTerminalUrl(instance: RuntimeInstance): Promise<string | null> {
+    const res = await fetch(
+      `${this.endpoint}/instances/${encodeURIComponent(instance.instanceId)}/ws-ticket`,
+      {
+        method: "POST",
+        headers: this.headers(),
+      },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { wsTerminalUrl?: string };
+    return data.wsTerminalUrl || null;
   }
 
   async healthCheck() {
