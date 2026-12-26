@@ -15,6 +15,7 @@ import { ResponsePanel, type Controls } from "./response";
 import dynamic from "next/dynamic";
 import { useState, useEffect } from "react";
 import type { Item, View } from "../../lib/v2/engine";
+import { StudySlides } from "../lesson-slides";
 const Board = dynamic(() => import("./ops").then((m) => m.Board), {
   ssr: false,
 });
@@ -46,7 +47,8 @@ export default function Session({
     [answer, A] = useState(""),
     [report, R] = useState(""),
     [speed, S] = useState(1),
-    [pos, P] = useState(0);
+    [pos, P] = useState(0),
+    [showSlides, setShowSlides] = useState(false);
   const [standard, normal] = useState(
     () =>
       duty.source?.score !== undefined ||
@@ -302,7 +304,54 @@ export default function Session({
         {r?.best !== undefined && (
           <span>自己ベスト {(r.best / 1000).toFixed(1)} 秒</span>
         )}
+        <button type="button" onClick={() => setShowSlides((v) => !v)}>
+          {showSlides ? "解説スライドを閉じる" : "事前解説スライド"}
+        </button>
       </div>
+      {showSlides && (
+        <StudySlides
+          compact
+          onStart={() => setShowSlides(false)}
+          slides={[
+            {
+              badge: "SLIDE 1 / 3 ・ シナリオ概要",
+              heading: `${item.title}（${item.kind} / ${item.os}）`,
+              body: (
+                <>
+                  <p>
+                    種別: <code>{item.kind}</code> ・ 目安時間:{" "}
+                    <code>{item.minutes} 分</code> ・ 獲得上限:{" "}
+                    <code>{item.xp} XP</code>
+                  </p>
+                  <p>
+                    実務に近いログ・構成図・端末記録を読み解きながら段階的に原因と対策を特定します。
+                  </p>
+                </>
+              ),
+            },
+            {
+              badge: "SLIDE 2 / 3 ・ 調査と操作の流れ",
+              heading: "端末・構成図の使い方",
+              body: (
+                <p>
+                  「起動」を押してセッションを開始したら、仮想端末で <code>cat</code> や{" "}
+                  <code>grep</code> を使って資料を確認します。コマンド実行後は端末下部の{" "}
+                  <strong>「直前の変化（BEFORE → AFTER）」</strong> で状態変化も確認できます。
+                </p>
+              ),
+            },
+            {
+              badge: "SLIDE 3 / 3 ・ 完了条件",
+              heading: `全 ${item.count} 段階をクリアしよう`,
+              body: (
+                <p>
+                  各段階の質問に回答し、最後に発行される FLAG（<code>STUDY&#123;...&#125;</code>）や調査報告を提出すると完了です。
+                </p>
+              ),
+            },
+          ]}
+        />
+      )}
       <div className="vsplit">
         <div className="panel">
           <h3>

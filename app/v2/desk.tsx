@@ -7,6 +7,8 @@ import {
   type Result,
 } from "../../lib/shell";
 import { Console } from "../terminal";
+import { computeVmDiff, type StateChange } from "../../lib/state-diff";
+import { ChangeDiffCard } from "../lesson-slides";
 type Props = {
   host: string;
   file: string;
@@ -110,27 +112,40 @@ function Pane({
   for (const [k, val] of Object.entries(extra)) files[home + "/" + k] = val;
   const vm = { ...r.v, files };
   const waiting = useRef(false);
+  const [deskChanges, setDeskChanges] = useState<StateChange[] | null>(null);
   async function send(line: string) {
     if (waiting.current) return;
     if (respond && /^soc(?:\s|$)/i.test(line.trim())) {
       waiting.current = true;
       try {
         const out = await respond(line);
+        const nextVm = {
+          ...vm,
+          commandCount: (vm.commandCount ?? 0) + 1,
+          history: [...vm.history, line].slice(-100),
+        };
         set({
-          v: {
-            ...vm,
-            commandCount: (vm.commandCount ?? 0) + 1,
-            history: [...vm.history, line].slice(-100),
-          },
+          v: nextVm,
           out,
           error: "",
           trace: [],
           used: [],
         });
+        setDeskChanges([
+          {
+            kind: "modified",
+            target: host,
+            summary: `SOC コマンド「${line.trim()}」を実行しました`,
+          },
+        ]);
       } finally {
         waiting.current = false;
       }
-    } else set(execute(vm, line));
+    } else {
+      const nextResult = execute(vm, line);
+      set(nextResult);
+      setDeskChanges(computeVmDiff(vm, nextResult.v));
+    }
     list([line, ...lines.filter((x) => x !== line)].slice(0, 50));
   }
   return (
@@ -176,6 +191,11 @@ function Pane({
           </div>
         ))}
       </div>
+      {deskChanges !== null && (
+        <div style={{ marginTop: 8 }}>
+          <ChangeDiffCard changes={deskChanges} />
+        </div>
+      )}
       <input
         placeholder="履歴検索"
         value={search}

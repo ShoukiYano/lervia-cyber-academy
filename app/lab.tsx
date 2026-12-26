@@ -1,6 +1,8 @@
 import dynamic from "next/dynamic";
 import { isCTF, missionNumber } from "../lib/course";
 import { guide } from "../lib/manual";
+import { computeVmDiff } from "../lib/state-diff";
+import { LessonSlides } from "./lesson-slides";
 import {
   readStorageJson,
   readStorageString,
@@ -778,7 +780,7 @@ export function Lab({
     [tab, T] = useState(0),
     [side, S] = useState(4),
     [hint, H] = useState(0),
-    [ghost, G] = useState(true),
+    [intro, setIntro] = useState(Boolean(m && !desk)),
     [left, B] = useState(m ? 23 : 0),
     [right, R] = useState(26),
     [done, D] = useState(-1),
@@ -814,7 +816,11 @@ export function Lab({
       const saved = reset ? null : await get(storage);
       const data = ctf && !saved ? await api({}) : null;
       if (!live) return;
-      A(saved?.states ? unpack(saved.states) : [empty(initial(data?.files))]);
+      const loadedStates = saved?.states
+        ? unpack(saved.states)
+        : [empty(initial(data?.files))];
+      A(loadedStates);
+      if (loadedStates.length > 1) setIntro(false);
       I(saved?.index || 0);
       K(saved?.ticket || data?.ticket || "");
       H(saved?.hint || 0);
@@ -940,7 +946,7 @@ export function Lab({
         r: j === session ? r : sessions.current[j] || r,
         send,
         typing: j === session ? L : () => {},
-        ghost: ghost && m && !ctf ? m.example : "",
+        ghost: "",
       }}
       line={line}
       storage={storage}
@@ -975,6 +981,25 @@ export function Lab({
     );
   if (desk) return <Desktop user={user} render={render} go={go} />;
   const cmd = m?.example.split(" ")[0];
+  if (m && intro) {
+    return (
+      <LessonSlides
+        code={
+          (ctf ? "CTF " : "MISSION ") +
+          String(ctf ? id - 29 : missionNumber(id)).padStart(3, "0")
+        }
+        title={m.title}
+        story={m.story}
+        cmd={cmd || ""}
+        isCtf={ctf}
+        onStart={() => setIntro(false)}
+      />
+    );
+  }
+  const stepChanges =
+    index > 0 ? computeVmDiff(states[index - 1]?.v, r.v) : [];
+  const missionChanges =
+    states.length > 1 ? computeVmDiff(states[0]?.v, r.v) : [];
   return (
     <div className="lab">
       {left > 0 && m && (
@@ -1013,6 +1038,8 @@ export function Lab({
               </form>
             )}
             <p className="error">{msg}</p>
+            <button onClick={() => setIntro(true)}>解説スライドを見返す</button>
+            <p />
             <button disabled={hint >= 5} onClick={() => H(hint + 1)}>
               <Lightbulb />
               ヒント {hint}/5
@@ -1143,14 +1170,7 @@ export function Lab({
           {!m ? (
             <button onClick={restart}>Reset</button>
           ) : (
-            !ctf && (
-              <button
-                className={ghost ? "active" : ""}
-                onClick={() => G(!ghost)}
-              >
-                Ghost {ghost ? "ON" : "OFF"}
-              </button>
-            )
+            <button onClick={() => setIntro(true)}>解説スライド</button>
           )}
           <small>{msg || r.v.cwd}</small>
         </nav>
@@ -1171,6 +1191,33 @@ export function Lab({
               ))}
             </nav>
             <p />
+            {index > 0 && (
+              <article
+                style={{
+                  padding: 12,
+                  marginBottom: 12,
+                  borderColor: stepChanges.length ? "#39ff88" : "#243b55",
+                  background: "#0a1728",
+                }}
+              >
+                <div className="tag" style={{ marginBottom: 6 }}>
+                  直前の変化（BEFORE → AFTER）
+                </div>
+                {stepChanges.length === 0 ? (
+                  <small>
+                    システムの状態は変更されていません（閲覧・確認コマンド）。
+                  </small>
+                ) : (
+                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12 }}>
+                    {stepChanges.map((ch, idx) => (
+                      <li key={idx} style={{ margin: "4px 0", color: "#d6f5e3" }}>
+                        {ch.summary}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </article>
+            )}
             {render(side)}
           </div>
         </>
@@ -1188,6 +1235,28 @@ export function Lab({
           {seconds} 秒 ・ {r.v.history.length} コマンド ・ ヒント {hint} 回
           <pre>{m.example}</pre>
           <p>{commands[cmd]}</p>
+          {missionChanges.length > 0 && (
+            <div
+              style={{
+                border: "1px solid #2f855a",
+                background: "#0a2018",
+                borderRadius: 8,
+                padding: 12,
+                margin: "12px 0",
+              }}
+            >
+              <div className="tag" style={{ marginBottom: 6 }}>
+                システム内で起きた変化（BEFORE → AFTER）
+              </div>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
+                {missionChanges.map((ch, idx) => (
+                  <li key={idx} style={{ margin: "4px 0", color: "#d6f5e3" }}>
+                    {ch.summary}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="row">
             <button onClick={restart}>復習</button>
             <button

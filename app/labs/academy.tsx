@@ -35,6 +35,8 @@ import "./labs.css";
 import { Voyage } from "./voyage";
 import { DispatchBoard } from "./dispatch-board";
 import { Investigation, Report } from "./investigation";
+import { computeVmDiff, type StateChange } from "../../lib/state-diff";
+import { ChangeDiffCard, StudySlides } from "../lesson-slides";
 import "./cases.css";
 const jump = (path: string) => location.assign(path);
 const back = () => jump("/?from=labs");
@@ -231,7 +233,9 @@ export function RoomView({
     [now, N] = useState(0),
     [expanded, A] = useState<number[]>([0]),
     [mode, M] = useState<Mode>("room"),
-    [width, W] = useState(55);
+    [width, W] = useState(55),
+    [showSlides, setShowSlides] = useState(false),
+    [labChanges, setLabChanges] = useState<StateChange[] | null>(null);
   const ref = useRef<View | null>(null),
     channel = useRef<BroadcastChannel | null>(null),
     pending = useRef<Action[]>([]),
@@ -241,6 +245,9 @@ export function RoomView({
   function apply(v: View) {
     const last = ref.current;
     if (last && last.version > v.version) return;
+    if (last && last.r.v.history.length !== v.r.v.history.length) {
+      setLabChanges(computeVmDiff(last.r.v, v.r.v));
+    }
     ref.current = v;
     offset.current = v.now - Date.now();
     N(v.now);
@@ -416,6 +423,13 @@ export function RoomView({
         </div>
         <span className="push" />
         <button
+          type="button"
+          className={showSlides ? "selected" : ""}
+          onClick={() => setShowSlides((v) => !v)}
+        >
+          解説スライド
+        </button>
+        <button
           title="マシン管理"
           onClick={() => {
             A([...new Set([0, ...expanded])]);
@@ -472,6 +486,57 @@ export function RoomView({
         <div className="lesson-scroll">
           <div className="room-sheet">
             <Heading r={r} s={s} />
+            {showSlides && (
+              <StudySlides
+                compact
+                onStart={() => setShowSlides(false)}
+                slides={[
+                  {
+                    badge: "SLIDE 1 / 3 ・ このルームのテーマ",
+                    heading: r.title,
+                    body: (
+                      <>
+                        <p>{r.description}</p>
+                        <p>
+                          対象環境: <code>{r.template}</code> ・ 難易度:{" "}
+                          <code>{r.level}</code> ・ 全 {n} タスク
+                        </p>
+                      </>
+                    ),
+                  },
+                  {
+                    badge: "SLIDE 2 / 3 ・ 2台構成の進め方",
+                    heading: "Study Box → Lab Machine の流れ",
+                    body: (
+                      <>
+                        <p>
+                          1. まず「操作用マシン（Study Box）」と「ラボマシン（Lab Machine）」を起動します。
+                        </p>
+                        <p>
+                          2. 仮想ネットワーク接続が完了したら、上部の「分割表示」や「端末」から調査コマンドを実行します。
+                        </p>
+                      </>
+                    ),
+                  },
+                  {
+                    badge: "SLIDE 3 / 3 ・ 最初の目標",
+                    heading: r.tasks[0]?.title || "Task 01 を確認しよう",
+                    body: (
+                      <p>
+                        {r.tasks[0]?.question ||
+                          "操作用マシンと演習用マシンを起動し、最初のタスクから順番に回答しましょう。"}
+                      </p>
+                    ),
+                  },
+                ]}
+              />
+            )}
+            {labChanges !== null && (
+              <ChangeDiffCard
+                changes={labChanges}
+                title="端末コマンドによる変化（BEFORE → AFTER）"
+              />
+            )}
             {id >= 20 && id <= 23 && (
               <Voyage chapter={done && id === 23 ? 5 : id - 19} s={s} />
             )}

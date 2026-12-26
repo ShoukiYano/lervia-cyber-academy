@@ -9,6 +9,10 @@ import {
   validatePassword,
 } from "../lib/auth-validation";
 import {
+  IDLE_TIMEOUT_MS,
+  isIdleExpired,
+} from "../lib/idle-timeout";
+import {
   checkRateLimit,
   clientIp,
   extractBearerToken,
@@ -147,5 +151,14 @@ describe("server-security", () => {
     });
     const r3 = await readJsonBody(invalidJson, 1024);
     expect(r3).toEqual({ ok: false, status: 400 });
+  });
+
+  it("detects 1-hour idle session timeout accurately", () => {
+    const now = 1_700_000_000_000;
+    expect(IDLE_TIMEOUT_MS).toBe(3_600_000);
+    expect(isIdleExpired(0, now)).toBe(false);
+    expect(isIdleExpired(now - 3_599_999, now)).toBe(false);
+    expect(isIdleExpired(now - 3_600_000, now)).toBe(true);
+    expect(isIdleExpired(now - 7_200_000, now)).toBe(true);
   });
 });

@@ -20,6 +20,8 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { field } from "../../lib/labs/field";
+import { computeVmDiff, type StateChange } from "../../lib/state-diff";
+import { ChangeDiffCard, StudySlides } from "../lesson-slides";
 import { categories, toolkit, lookup } from "../../lib/toolkit";
 import {
   type Mission,
@@ -140,7 +142,9 @@ export default function Tools() {
     [r, R] = useState(blank),
     [widths, X] = useState([25, 25]),
     [fold, Z] = useState([false, false, false]),
-    [packet, J] = useState(0);
+    [packet, J] = useState(0),
+    [showSlides, setShowSlides] = useState(false),
+    [toolChanges, setToolChanges] = useState<StateChange[] | null>(null);
   const content = useRef<HTMLDivElement>(null);
   const missions = course?.missions || [];
   const m = missions.find((x) => x.id === mid) ?? missions[0];
@@ -213,6 +217,7 @@ export default function Tools() {
     const v = structuredClone(r.v);
     v.files["/brief.txt"] = m.story + "\n" + m.data + "\n" + m.question;
     const result = execute(v, line);
+    setToolChanges(computeVmDiff(r.v, result.v));
     R(result);
     set(key + ":vm", result).catch(() => E("端末を保存できません"));
     const [name, option] = line.split(/\s+/);
@@ -499,7 +504,65 @@ export default function Tools() {
             <small>
               習熟度 {Math.round((count * 100) / Math.max(1, related.length))}%
             </small>
+            <button
+              type="button"
+              className={showSlides ? "tl-active" : ""}
+              onClick={() => setShowSlides((v) => !v)}
+            >
+              {showSlides ? "解説スライドを閉じる" : "事前解説スライド"}
+            </button>
           </div>
+          {showSlides && (
+            <StudySlides
+              compact
+              onStart={() => setShowSlides(false)}
+              slides={[
+                {
+                  badge: "SLIDE 1 / 3 ・ ツールの役割",
+                  heading: `${t.name} とは？`,
+                  body: (
+                    <>
+                      <p>{t.about}</p>
+                      <p>
+                        利用場面: <strong>{t.scene}</strong> ・ 目的:{" "}
+                        <strong>{t.goal}</strong>
+                      </p>
+                      <p>用語ポイント: {t.term}</p>
+                    </>
+                  ),
+                },
+                {
+                  badge: "SLIDE 2 / 3 ・ 出力の読み方と注意点",
+                  heading: "ここを見て判断します",
+                  body: (
+                    <>
+                      <p>
+                        <strong>読み方:</strong> {t.read}
+                      </p>
+                      <p>
+                        <strong>注意点:</strong> {t.caution}
+                      </p>
+                      <p>
+                        <strong>防御策:</strong> {t.defense}
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  badge: "SLIDE 3 / 3 ・ 今回の課題",
+                  heading: m.title,
+                  body: (
+                    <>
+                      <p>{m.story}</p>
+                      <p>
+                        教材データや端末（<code>{tool} --detail</code>）を確認して質問に回答しましょう。
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
           <p>
             {t.about}。{t.scene}に使います。
           </p>
@@ -545,6 +608,11 @@ export default function Tools() {
                 履歴と表示をリセット
               </button>
             </div>
+            {toolChanges !== null && (
+              <div style={{ marginTop: 8 }}>
+                <ChangeDiffCard changes={toolChanges} />
+              </div>
+            )}
           </div>
           {tab === "教材データ" && (
             <div className="tl-data">

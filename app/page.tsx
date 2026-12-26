@@ -1,7 +1,7 @@
 ﻿"use client";
 import { Trial } from "./trial";
 import dynamic from "next/dynamic";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { get, set } from "idb-keyval";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -41,6 +41,12 @@ import {
   validateEmail,
   validatePassword,
 } from "../lib/auth-validation";
+import {
+  clearActivity,
+  isIdleExpired,
+  readLastActivity,
+  touchActivity,
+} from "../lib/idle-timeout";
 import { Landing, Brand, Wall } from "./home";
 import { Skills } from "./skills";
 const Library = dynamic(() => import("./admin").then((m) => m.Library), {
@@ -152,6 +158,8 @@ function Academy() {
   >([]);
   const [labXP, updateLabXP] = useState(0);
   const [loaded, ready] = useState(false);
+  const [authChecking, setAuthChecking] = useState(Boolean(db));
+  const loadedUserRef = useRef("");
   const [admin, J] = useState(false);
   const [userEmail, setUserEmail] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
@@ -176,6 +184,7 @@ function Academy() {
     setPendingEmail("");
   }
   function clearUserState() {
+    loadedUserRef.current = "";
     K("");
     J(false);
     U("guest");
@@ -187,6 +196,7 @@ function Academy() {
     N("student");
     T("#268bff");
     resetStats();
+    clearActivity();
     try {
       sessionStorage.removeItem("academy:sid");
     } catch {
@@ -204,23 +214,20 @@ function Academy() {
   }
   async function load(id: string, t: string, registeredName: unknown) {
     ready(false);
-    const h = (await get(id + "history")) || [];
-    await readStats(id);
-    const v2 = await get("academy-v2:" + id);
+    const [hRaw, , v2, labHistRaw, localScoresRaw] = await Promise.all([
+      get(id + "history"),
+      readStats(id),
+      get("academy-v2:" + id),
+      get("vl:history:" + id),
+      get("vl:scores:" + id),
+    ]);
+    const h = hRaw || [];
     setV2XP(v2?.earned ?? 0);
-    if (t && db) {
-      try {
-        const { api } = await import("./labs/client");
-        const current = await api<{ earned: number }>({}, id, "/api/v2");
-        setV2XP(current.earned);
-      } catch {
-        E("V2のXPはキャッシュを使用しています");
-      }
-    }
-    updateLabHistory((await get("vl:history:" + id)) || []);
-    const scores: Record<number, { earned: number }> =
-      (await get("vl:scores:" + id)) || {};
-    updateLabXP(Object.values(scores).reduce((sum, a) => sum + a.earned, 0));
+    updateLabHistory(labHistRaw || []);
+    const localScores: Record<number, { earned: number }> = localScoresRaw || {};
+    updateLabXP(
+      Object.values(localScores).reduce((sum, a) => sum + a.earned, 0),
+    );
     U(id);
     K(t);
     const initialName =
@@ -231,58 +238,86 @@ function Academy() {
     T(localStorage.getItem(id + "theme") || "#268bff");
     J(false);
     if (t && db) {
-      try {
-        const sid = sessionStorage.getItem("academy:sid") || undefined;
-        const sres = await fetch("/api/session", {
+      const sid = (() => {
+        try {
+          return sessionStorage.getItem("academy:sid") || undefined;
+        } catch {
+          return undefined;
+        }
+      })();
+      const [
+        v2Result,
+        sessionResult,
+        catalogResult,
+        remote,
+        profile,
+        awardsRes,
+      ] = await Promise.all([
+        import("./labs/client")
+          .then(({ api }) => api<{ earned: number }>({}, id, "/api/v2"))
+          .catch(() => null),
+        fetch("/api/session", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: "Bearer " + t,
           },
           body: JSON.stringify(sid ? { sessionId: sid } : {}),
-        });
-        const sjson = await sres.json().catch(() => ({}));
-        if (sres.status === 401 && sjson.revoked) {
-          sessionStorage.removeItem("academy:sid");
-          await db.auth.signOut().catch(() => null);
-          return;
-        }
-        if (sjson.sessionId)
-          sessionStorage.setItem("academy:sid", sjson.sessionId);
-      } catch {
-        // Non-blocking session tracking
+        })
+          .then(async (r) => ({
+            status: r.status,
+            json: await r.json().catch(() => ({})),
+          }))
+          .catch(() => null),
+        import("./labs/client")
+          .then((m) => m.catalog(id))
+          .catch(() => null),
+        db.from("progress").select("data").eq("owner", id).maybeSingle(),
+        db.from("profiles").select("role").eq("id", id).single(),
+        db
+          .from("awards")
+          .select("*")
+          .eq("owner", id)
+          .order("created_at", { ascending: false }),
+      ]);
+
+      if (sessionResult?.status === 401 && sessionResult.json?.revoked) {
+        await db.auth.signOut().catch(() => null);
+        clearUserState();
+        setAuthChecking(false);
+        return;
       }
-      try {
-        const { scores } = await (await import("./labs/client")).catalog(id);
+      if (sessionResult?.json?.sessionId) {
+        try {
+          sessionStorage.setItem("academy:sid", sessionResult.json.sessionId);
+        } catch {
+          // ignore
+        }
+      }
+      if (v2Result) setV2XP(v2Result.earned);
+      else E("V2のXPはキャッシュを使用しています");
+
+      if (catalogResult) {
         updateLabXP(
-          Object.values(scores).reduce((sum, a) => sum + a.earned, 0),
+          Object.values(catalogResult.scores).reduce(
+            (sum, a) => sum + a.earned,
+            0,
+          ),
         );
-      } catch {
+      } else {
         updateLabXP(0);
       }
-      const remote = await db
-        .from("progress")
-        .select("data")
-        .eq("owner", id)
-        .maybeSingle();
+
       const cloud = settings.safeParse(remote.data?.data);
       if (cloud.success) {
         N(displayName(cloud.data.name) || initialName);
         T(cloud.data.theme);
       }
-      const profile = await db
-        .from("profiles")
-        .select("role")
-        .eq("id", id)
-        .single();
       J(profile.data?.role === "admin");
-      const { data, error } = await db
-        .from("awards")
-        .select("*")
-        .eq("owner", id)
-        .order("created_at", { ascending: false });
+      const { data, error } = awardsRes;
       if (error || remote.error) {
         E((error || remote.error)!.message);
+        setAuthChecking(false);
         return;
       }
       const valid = new Set(
@@ -315,6 +350,7 @@ function Academy() {
     } else H(h);
     const section = Number(new URLSearchParams(location.search).get("section"));
     go([1, 5, 6, 8, 9, 10, 11, 12, 15].includes(section) ? section : 0);
+    setAuthChecking(false);
     ready(true);
   }
   useEffect(() => {
@@ -331,24 +367,83 @@ function Academy() {
     return () => clearTimeout(timer);
   }, [loaded, token, user, history, name, theme]);
   useEffect(() => {
-    if (new URLSearchParams(location.search).get("auth") === "register") {
+    const authParam = new URLSearchParams(location.search).get("auth");
+    if (authParam === "register") {
       M("新規登録");
       window.history.replaceState(null, "", "/");
+    } else if (authParam === "idle") {
+      M("ログイン");
+      E("1時間以上操作がなかったため、安全のため自動ログアウトしました。");
+      window.history.replaceState(null, "", "/");
     }
-    if (!db) return;
+    if (!db) {
+      setAuthChecking(false);
+      return;
+    }
     const { data } = db.auth.onAuthStateChange((event, s) => {
-      if (event === "SIGNED_OUT" || s?.user.is_anonymous) {
-        clearUserState();
-      } else if (event === "PASSWORD_RECOVERY") openModal("新しいパスワード");
-      else if (s && event === "TOKEN_REFRESHED") K(s.access_token);
-      else if (s)
+      if (event === "SIGNED_OUT" || !s || s.user.is_anonymous) {
+        if (event === "SIGNED_OUT" || s?.user.is_anonymous) clearUserState();
+        setAuthChecking(false);
+      } else if (event === "PASSWORD_RECOVERY") {
+        setAuthChecking(false);
+        openModal("新しいパスワード");
+      } else if (event === "TOKEN_REFRESHED") {
+        K(s.access_token);
+      } else {
+        if (event === "INITIAL_SESSION" && isIdleExpired(readLastActivity())) {
+          setTimeout(async () => {
+            await db.auth.signOut().catch(() => null);
+            clearUserState();
+            setAuthChecking(false);
+            M("ログイン");
+            E("1時間以上操作がなかったため、安全のため自動ログアウトしました。");
+          }, 0);
+          return;
+        }
+        touchActivity();
+        if (loadedUserRef.current === s.user.id) {
+          K(s.access_token);
+          setUserEmail(s.user.email || "");
+          setAuthChecking(false);
+          return;
+        }
+        loadedUserRef.current = s.user.id;
         setTimeout(() => {
           setUserEmail(s.user.email || "");
           load(s.user.id, s.access_token, s.user.user_metadata?.display_name);
         }, 0);
+      }
     });
     return () => data.subscription.unsubscribe();
   }, []);
+  useEffect(() => {
+    if (!token || !db) return;
+    let lastTouch = Date.now();
+    touchActivity(lastTouch);
+    const onActivity = () => {
+      const now = Date.now();
+      if (now - lastTouch > 15_000) {
+        lastTouch = now;
+        touchActivity(now);
+      }
+    };
+    const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+    for (const ev of events) {
+      window.addEventListener(ev, onActivity, { passive: true });
+    }
+    const timer = setInterval(async () => {
+      if (isIdleExpired(readLastActivity())) {
+        await db.auth.signOut().catch(() => null);
+        clearUserState();
+        M("ログイン");
+        E("1時間以上操作がなかったため、安全のため自動ログアウトしました。");
+      }
+    }, 30_000);
+    return () => {
+      clearInterval(timer);
+      for (const ev of events) window.removeEventListener(ev, onActivity);
+    };
+  }, [token]);
   useEffect(() => {
     if (page === 10 && db)
       db.from("ranking")
@@ -552,7 +647,11 @@ function Academy() {
   };
   return (
     <div style={{ "--blue": theme } as React.CSSProperties}>
-      {page === -2 ? (
+      {authChecking ? (
+        <main style={{ padding: 48, textAlign: "center" }}>
+          <p role="status">ログイン状態を確認しています…</p>
+        </main>
+      ) : page === -2 ? (
         <Trial home={() => go(-1)} auth={openModal} />
       ) : page < 0 || !token ? (
         <Landing go={() => go(-2)} auth={openModal} />

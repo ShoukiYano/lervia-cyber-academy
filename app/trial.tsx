@@ -1,8 +1,12 @@
 import { useState } from "react";
-import { ArrowRight, CheckCircle, Terminal } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle, Terminal } from "lucide-react";
 import { all } from "../lib/course";
+import { guide } from "../lib/manual";
+import { commands, execute, initial } from "../lib/shell";
+import { computeVmDiff, type StateChange } from "../lib/state-diff";
 import { trialIds } from "../lib/trial";
 import { Brand } from "./home";
+import { ChangeDiffCard, StudySlides } from "./lesson-slides";
 
 export function Trial({
   home,
@@ -16,23 +20,31 @@ export function Trial({
   const [output, show] = useState("");
   const [passed, pass] = useState(false);
   const [busy, wait] = useState(false);
+  const [showSlides, setShowSlides] = useState(false);
+  const [changes, setChanges] = useState<StateChange[] | null>(null);
   const lesson = all[trialIds[step]];
+  const cmd = lesson.example.split(" ")[0];
+  const info = guide(cmd);
   const finished = passed && step === trialIds.length - 1;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy || passed || !line.trim()) return;
     wait(true);
     try {
+      const normalized = line.trim().replace(/\s+/g, " ");
       const res = await fetch("/api/grade", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           i: lesson.id,
-          lines: [line.trim().replace(/\s+/g, " ")],
+          lines: [normalized],
         }),
       });
       if (!res.ok) throw Error();
       const result = await res.json();
+      const beforeVm = initial();
+      const afterVm = execute(beforeVm, normalized).v;
+      setChanges(computeVmDiff(beforeVm, afterVm));
       show(
         result.out ||
           (result.ok
@@ -85,7 +97,49 @@ export function Trial({
           ))}
         </div>
         <article className="card" key={step}>
-          <h2>{lesson.title}</h2>
+          <div className="row wrap">
+            <h2 style={{ margin: 0 }}>{lesson.title}</h2>
+            <button
+              type="button"
+              className="ghost push"
+              onClick={() => setShowSlides((v) => !v)}
+            >
+              <BookOpen size={15} />
+              {showSlides ? "解説スライドを閉じる" : "事前解説スライド（3ステップ）"}
+            </button>
+          </div>
+          {showSlides && (
+            <div style={{ marginTop: 12 }}>
+              <StudySlides
+                compact
+                onStart={() => setShowSlides(false)}
+                slides={[
+                  {
+                    badge: "SLIDE 1 / 3 ・ 仕組み",
+                    heading: `コマンド「${cmd}」の役割`,
+                    body: (
+                      <>
+                        <p>
+                          <strong>{cmd}</strong> — {commands[cmd]}
+                        </p>
+                        <p>{info.read}</p>
+                      </>
+                    ),
+                  },
+                  {
+                    badge: "SLIDE 2 / 3 ・ 書き方例",
+                    heading: "基本的な使い方",
+                    body: <pre>{info.example}</pre>,
+                  },
+                  {
+                    badge: "SLIDE 3 / 3 ・ この問題の目標",
+                    heading: lesson.title,
+                    body: <p>{lesson.story}</p>,
+                  },
+                ]}
+              />
+            </div>
+          )}
           <p>{lesson.story}</p>
           <form
             onSubmit={submit}
@@ -122,6 +176,7 @@ export function Trial({
               {output}
             </pre>
           </form>
+          {changes !== null && <ChangeDiffCard changes={changes} />}
           {!passed ? (
             <details>
               <summary style={{ cursor: "pointer" }}>ヒントを表示</summary>
@@ -145,6 +200,8 @@ export function Trial({
                     setLine("");
                     pass(false);
                     show("");
+                    setChanges(null);
+                    setShowSlides(false);
                   }}
                 >
                   次の問題へ <ArrowRight />

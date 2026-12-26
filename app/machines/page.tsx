@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { db } from "../labs/client";
 import type { RuntimeInstance, RuntimeProviderKind } from "../../lib/runtime-provider";
+import type { StateChange } from "../../lib/state-diff";
+import { ChangeDiffCard, StudySlides } from "../lesson-slides";
 import "./machines.css";
 
 const MachineTerminal = dynamic(
@@ -67,6 +69,10 @@ export default function MachinesArenaPage() {
 
   // Terminal & flag inputs
   const [wsUrl, setWsUrl] = useState<string | null>(null);
+  const [showSlides, setShowSlides] = useState(false);
+  const [machineChanges, setMachineChanges] = useState<StateChange[] | null>(
+    null,
+  );
   const [userFlagInput, setUserFlagInput] = useState("");
   const [rootFlagInput, setRootFlagInput] = useState("");
 
@@ -216,10 +222,26 @@ export default function MachinesArenaPage() {
       command,
       cwd,
     });
+    const nextCwd = typeof json.cwd === "string" ? json.cwd : cwd;
+    if (ok) {
+      setMachineChanges(
+        nextCwd !== cwd
+          ? [
+              {
+                kind: "cwd",
+                target: nextCwd,
+                before: cwd,
+                after: nextCwd,
+                summary: `作業場所（現在地）が ${cwd} → ${nextCwd} に移動しました`,
+              },
+            ]
+          : [],
+      );
+    }
     return {
       ok,
       output: ok ? String(json.output || "") : `[error] ${json.message || "実行できませんでした"}`,
-      cwd: typeof json.cwd === "string" ? json.cwd : undefined,
+      cwd: nextCwd,
       paths: Array.isArray(json.paths) ? (json.paths as string[]) : undefined,
     };
   }
@@ -244,8 +266,28 @@ export default function MachinesArenaPage() {
         );
         if (stage === "user") {
           setUserFlagInput("");
+          setMachineChanges([
+            {
+              kind: "chmod",
+              target: "Stage 2 (Root Audit)",
+              before: "LOCKED",
+              after: "UNLOCKED",
+              summary:
+                "Stage 1（User Flag）合格により、Stage 2（権限境界の監査資料）が解放されました",
+            },
+          ]);
         } else {
           setRootFlagInput("");
+          setMachineChanges([
+            {
+              kind: "chmod",
+              target: "Remediation Guide",
+              before: "LOCKED",
+              after: "UNLOCKED",
+              summary:
+                "Stage 2（Root Flag）合格により、完全攻略＆防御・ハードニング対策ガイドが解放されました",
+            },
+          ]);
         }
       }
     } finally {
@@ -360,7 +402,61 @@ export default function MachinesArenaPage() {
             </span>
             <code>{selected.os}</code>
             <small>{selected.category}</small>
+            <button
+              type="button"
+              className="ghost push"
+              onClick={() => setShowSlides((v) => !v)}
+            >
+              {showSlides ? "解説スライドを閉じる" : "事前解説スライド（3ステップ）"}
+            </button>
           </div>
+
+          {showSlides && (
+            <StudySlides
+              compact
+              onStart={() => setShowSlides(false)}
+              slides={[
+                {
+                  badge: "SLIDE 1 / 3 ・ マシン概要",
+                  heading: `#${String(selected.id).padStart(2, "0")} ${selected.name}（${selected.os} / ${selected.difficulty}）`,
+                  body: (
+                    <>
+                      <p>{selected.summary}</p>
+                      <p>
+                        カテゴリ: <code>{selected.category}</code> ・ 想定サービス:{" "}
+                        <code>{selected.services.join(" / ")}</code>
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  badge: "SLIDE 2 / 3 ・ 2段階フラグの狙い",
+                  heading: "Stage 1（User）→ Stage 2（Root）の流れ",
+                  body: (
+                    <>
+                      <p>
+                        <strong>Stage 1（User Flag）:</strong> {selected.userObjective}
+                      </p>
+                      <p>
+                        <strong>Stage 2（Root Flag）:</strong> {selected.rootObjective}
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  badge: "SLIDE 3 / 3 ・ 操作と防御の視点",
+                  heading: "演習をはじめる前に",
+                  body: (
+                    <p>
+                      マシンを起動すると左側のブラウザ端末から <code>nmap</code>・<code>find</code>・
+                      <code>ls</code>・<code>cd</code>・<code>cat</code>・<code>sudo -l</code> 等を実行できます。
+                      2段階クリア後に解放される「防御・ハードニング対策ガイド」まで確認しましょう。
+                    </p>
+                  ),
+                },
+              ]}
+            />
+          )}
 
           <p>{selected.summary}</p>
 
@@ -447,6 +543,14 @@ export default function MachinesArenaPage() {
                 onExec={execInMachine}
                 onReconnectWs={() => void reconnectWs()}
               />
+              {machineChanges !== null && (
+                <div style={{ padding: "8px 10px 0" }}>
+                  <ChangeDiffCard
+                    changes={machineChanges}
+                    emptyText="システムの状態は変更されていません（調査・閲覧コマンド）。"
+                  />
+                </div>
+              )}
             </section>
 
             <section>
@@ -584,6 +688,8 @@ export default function MachinesArenaPage() {
                 onClick={() => {
                   setSelectedSlug(m.slug);
                   setStatus("");
+                  setMachineChanges(null);
+                  setShowSlides(!m.userSolved && data?.active?.machineSlug !== m.slug);
                   if (data?.active?.machineSlug === m.slug) {
                     void reconnectWs();
                   } else {
