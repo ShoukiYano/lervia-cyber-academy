@@ -69,7 +69,21 @@ export const cases =
 48|分断された暗号片|Text Processing|fragments.log に散らばった CHUNK_OK 行の第3列を抽出し、tr -d で改行を除いて1つに連結しよう。|grep CHUNK_OK fragments.log | awk '{print $3}' | tr -d '\\n'
 49|ノイズ除去と文字置換|Text Processing|corrupted.txt の TARGET_ROW 行から第2列を取り出し、sed で _NOISE_ をすべて除去して本物を復元しよう。|grep TARGET_ROW corrupted.txt | awk '{print $2}' | sed s/_NOISE_//g
 50|多階層ログの横断検索|Log Analysis|servers/ 配下の複数サーバーログを grep -r で横断検索し、EXFIL_KEY 行のペイロードを Base64 復号しよう。|grep -r EXFIL_KEY servers | awk '{print $3}' | base64 -d
-51|総合フォレンジック：真犯人の痕跡|Incident Response|diff で不正アカウントを特定 → logs/ を grep -r で追跡 → 隠しファイルの権限解除 → ROT13 と Base64 の多段復号で最終FLAGを得よ。|diff audit_before.cfg audit_after.cfg && grep -r svc_ghost logs && chmod 600 vault/.shadow_key && cat vault/.shadow_key | tr 'A-Za-z' 'N-ZA-Mn-za-m' | base64 -d`
+51|総合フォレンジック：真犯人の痕跡|Incident Response|diff で不正アカウントを特定 → logs/ を grep -r で追跡 → 隠しファイルの権限解除 → ROT13 と Base64 の多段復号で最終FLAGを得よ。|diff audit_before.cfg audit_after.cfg && grep -r svc_ghost logs && chmod 600 vault/.shadow_key && cat vault/.shadow_key | tr 'A-Za-z' 'N-ZA-Mn-za-m' | base64 -d
+52|偽装ヘッダーの逆転ログ|Log Analysis|170行の reverse.log を降順(sort -r)に並べ替え、最優先(9999-CRITICAL)の1行を抜き出そう。|sort -r reverse.log | head -n 1
+53|除外検索で見つける正規鍵|Text Processing|keys.txt から DECOY・TEST・EXPIRED・コメント行(#)を grep -v で除外し、残る正規の1行を Base64 復号しよう。|grep -v DECOY keys.txt | grep -v TEST | grep -v EXPIRED | grep -v "#" | base64 -d
+54|CSV台帳からの秘密抽出|Text Processing|145行の inventory.csv から部署 secops かつ状態 COMPROMISED の行を絞り、5列目の16進数を復号しよう。|grep COMPROMISED inventory.csv | grep secops | cut -d, -f5 | xxd -r -p
+55|大文字・小文字の暗号検索|Encoding|mixed.log には大文字と小文字が不規則に混ざった行がある。grep -i で alert_key を探し第2列の16進数を復号しよう。|grep -i alert_key mixed.log | awk '{print $2}' | xxd -r -p
+56|重複アクセス元の頻度分析|Log Analysis|180行の access_burst.log の中で複数回重複している攻撃行だけを sort と uniq -d で抽出し、第3列を Base64 復号しよう。|sort access_burst.log | uniq -d | awk '{print $3}' | base64 -d
+57|二重隠しディレクトリの権限突破|Linux|secret_box 配下の隠しフォルダにある権限 000 の .key を find で発見し、chmod 600 → 16進数 → ROT13 で復号しよう。|find secret_box | grep .key && chmod 600 secret_box/.inner/.key && cat secret_box/.inner/.key | xxd -r -p | tr 'A-Za-z' 'N-ZA-Mn-za-m'
+58|HTTPリクエストの隠れた認証ヘッダー|Web / HTTP|150行の http_capture.log から X-Auth-Token かつ valid=true の行を抽出し、トークンを Base64 復号しよう。|grep X-Auth-Token http_capture.log | grep valid=true | awk '{print $2}' | base64 -d
+59|DNSトンネリングの解読|Network Fundamentals|dns_queries.log で exfil.evil.test 宛てに分割送信されたサブドメイン先頭ラベルを連結し、16進数復号でデータを復元しよう。|grep exfil.evil.test dns_queries.log | cut -d. -f1 | tr -d '\\n' | xxd -r -p
+60|設定ファイル改ざん×Base64|Digital Forensics|nginx.conf.orig と nginx.conf.prod を diff で比較し、追加されたバックドアヘッダーの Base64 を復号しよう。|diff nginx.conf.orig nginx.conf.prod | grep X-Backdoor | awk '{print $4}' | base64 -d
+61|ゴミ箱＋ノイズクレンジング|Digital Forensics|ゴミ箱の wiped_dump.log を restore で復元し、RECOVERED 行の第2列から _MASK_ を sed で除去して Base64 復号しよう。|restore wiped_dump.log && grep RECOVERED wiped_dump.log | awk '{print $2}' | sed s/_MASK_//g | base64 -d
+62|環境変数とクラスタログの照合|Incident Response|env で TARGET_NODE を確認し、cluster/ 配下からそのノードの CRITICAL 行を抽出して Base64 復号しよう。|env | grep TARGET_NODE && grep -r node-09 cluster | grep CRITICAL | awk '{print $3}' | base64 -d
+63|3段階エンコードの封印解除|Encoding|cipher_layers.txt の LAYER3 行は Base64→ROT13→16進数の3段階で符号化されている。逆順にパイプ連結して復号しよう。|grep LAYER3 cipher_layers.txt | awk '{print $2}' | xxd -r -p | tr 'A-Za-z' 'N-ZA-Mn-za-m' | base64 -d
+64|サプライチェーン攻撃の痕跡追跡|Incident Response|packages/ 配下から BACKDOOR を grep -r で突き止め、権限ロックされた隠しスクリプトの PAYLOAD を2段階復号せよ。|grep -r BACKDOOR packages && chmod 600 packages/pkg-d/.install.sh && grep PAYLOAD= packages/pkg-d/.install.sh | cut -d= -f2 | xxd -r -p | base64 -d
+65|最終決戦：APT侵入経路の完全解明|Incident Response|env で INCIDENT_CODE 確認 → soc/ 横断検索 → restore 復元 → sed ノイズ除去 → 16進数→ROT13→Base64 の完全調査で最終FLAGを奪還せよ。|env | grep INCIDENT_CODE && grep -r APT-409 soc && restore apt_payload.hex && grep EXFIL apt_payload.hex | awk '{print $2}' | sed s/_JUNK_//g | xxd -r -p | tr 'A-Za-z' 'N-ZA-Mn-za-m' | base64 -d`
     .split("\n")
     .map((l) => {
       const [key, title, chapter, story, ...example] = l.split("|");
@@ -157,7 +171,7 @@ export const xp = (i: number) =>
       ? 100
       : i < 23
         ? 200
-        : i === 29 || i === 39 || i === 51
+        : i === 29 || i === 39 || i === 51 || i === 64 || i === 65
           ? 1500
           : i >= 35
             ? 800

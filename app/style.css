@@ -495,6 +495,7 @@ form {
 .drawer-head,
 .mobile-lab-tabs,
 .mobile-mission-bar,
+.mobile-cmd-bar,
 .mobile-quick-keys {
   display: none;
 }
@@ -638,6 +639,38 @@ form {
   .lab-bottom-nav {
     padding: 4px 8px;
     gap: 6px;
+  }
+  .mobile-cmd-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    background: #0d1b2d;
+    border-top: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+  .mobile-cmd-prompt {
+    color: var(--cyan);
+    font-family: "JetBrains Mono Variable", Consolas, monospace;
+    font-weight: 700;
+    font-size: 14px;
+    padding-left: 2px;
+  }
+  .mobile-cmd-bar input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    font-size: 16px;
+    font-family: "JetBrains Mono Variable", Consolas, monospace;
+    background: #060f1c;
+    color: #eaf2ff;
+    border: 1px solid #2c4a6e;
+    border-radius: 8px;
+  }
+  .mobile-cmd-bar button {
+    flex-shrink: 0;
+    padding: 8px 14px;
+    font-size: 13px;
   }
   .mobile-quick-keys {
     display: flex;

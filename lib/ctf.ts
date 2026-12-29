@@ -429,6 +429,294 @@ export function buildCtfScenario(
       };
     }
 
+    // CTF017 (id: 52): 偽装ヘッダーの逆転ログ (sort -r | head -n 1)
+    case 52: {
+      const rows: string[] = [];
+      for (let i = 1; i <= 170; i++) {
+        const score = String(1000 + ((i * 37) % 8000)).padStart(4, "0");
+        if (i === 44 || i === 112) {
+          rows.push(`${score}-WARN node=${i} sample=${decoyFlag(seedHex, i)}`);
+        } else {
+          rows.push(`${score}-INFO node=${i} status=ok`);
+        }
+      }
+      rows.splice(83, 0, `9999-CRITICAL priority=max flag=${answer}`);
+      return { files: { "reverse.log": rows.join("\n") } };
+    }
+
+    // CTF018 (id: 53): 除外検索で見つける正規鍵 (grep -v 連結 + base64 -d)
+    case 53: {
+      const rows: string[] = [
+        "# 鍵一覧 (keys.txt) — DECOY / TEST / EXPIRED を除外した1行を Base64 復号",
+      ];
+      for (let i = 1; i <= 110; i++) {
+        if (i === 67) {
+          rows.push(b64);
+        } else if (i % 3 === 0) {
+          rows.push(`DECOY ${toBase64(decoyFlag(seedHex, i))}`);
+        } else if (i % 3 === 1) {
+          rows.push(`TEST ${toBase64(decoyFlag(seedHex, i + 20))}`);
+        } else {
+          rows.push(`EXPIRED ${toBase64(decoyFlag(seedHex, i + 40))}`);
+        }
+      }
+      return { files: { "keys.txt": rows.join("\n") } };
+    }
+
+    // CTF019 (id: 54): CSV台帳からの秘密抽出 (grep ×2 + cut -d, -f5 + xxd -r -p)
+    case 54: {
+      const depts = ["sales", "infra", "secops", "hr", "dev"];
+      const rows: string[] = ["id,dept,host,status,secret_hex"];
+      for (let i = 1; i <= 145; i++) {
+        const dept = depts[i % depts.length];
+        if (i === 38) {
+          rows.push(
+            `srv-${i},infra,host-38,COMPROMISED,${toHex(decoyFlag(seedHex, 101))}`,
+          );
+        } else if (i === 79) {
+          rows.push(
+            `srv-${i},secops,host-79,HEALTHY,${toHex(decoyFlag(seedHex, 102))}`,
+          );
+        } else if (i === 114) {
+          rows.push(`srv-${i},secops,host-114,COMPROMISED,${toHex(answer)}`);
+        } else {
+          rows.push(
+            `srv-${i},${dept},host-${i},HEALTHY,${toHex(`normal-${i}`)}`,
+          );
+        }
+      }
+      return { files: { "inventory.csv": rows.join("\n") } };
+    }
+
+    // CTF020 (id: 55): 大文字小文字混在ログの検索 (grep -i + awk + xxd -r -p)
+    case 55: {
+      const rows: string[] = [
+        "# 大文字・小文字が不規則なログ (mixed.log)",
+        "# 大文字小文字を区別せずにキーワードを検索して第2列の16進数を復号してください。",
+      ];
+      for (let i = 1; i <= 130; i++) {
+        if (i === 88) {
+          rows.push(`AlErT_KeY ${toHex(answer)} level=critical`);
+        } else if (i % 17 === 0) {
+          rows.push(`INFO_KEY ${toHex(decoyFlag(seedHex, i))} level=low`);
+        } else {
+          rows.push(`Trace_Log ${toHex(`ok-${i}`)} level=debug`);
+        }
+      }
+      return { files: { "mixed.log": rows.join("\n") } };
+    }
+
+    // CTF021 (id: 56): 重複アクセス元の特定 (sort | uniq -d | awk | base64 -d)
+    case 56: {
+      const rows: string[] = [];
+      const attackRow = `203.0.113.99 REPLAY_ATTACK ${b64}`;
+      for (let i = 1; i <= 180; i++) {
+        rows.push(
+          `192.0.2.${(i % 200) + 1} REQ_${String(i).padStart(4, "0")} ${toBase64(`ok-${i}`)}`,
+        );
+        if (i === 25 || i === 60 || i === 95 || i === 130 || i === 165) {
+          rows.push(attackRow);
+        }
+      }
+      return { files: { "access_burst.log": rows.join("\n") } };
+    }
+
+    // CTF022 (id: 57): 二重隠しディレクトリの権限突破 (find + chmod 600 + xxd + ROT13)
+    case 57: {
+      return {
+        files: {
+          "secret_box/readme.txt":
+            "secret_box 配下の隠しフォルダに鍵ファイル(.key)がロックされています。\nfind で見つけ、chmod 600 で解除し、16進数 → ROT13 の順で復号してください。",
+          "secret_box/public/fake.key": toHex(rot13(decoyFlag(seedHex, 121))),
+          "secret_box/.inner/.decoy": toHex(rot13(decoyFlag(seedHex, 122))),
+          "secret_box/.inner/.key": toHex(rot13(answer)),
+        },
+        modes: {
+          "secret_box/.inner/.key": "000",
+        },
+      };
+    }
+
+    // CTF023 (id: 58): HTTPリクエスト解析 (grep X-Auth-Token | grep valid=true | awk | base64 -d)
+    case 58: {
+      const rows: string[] = [
+        "# HTTP Proxy Trace (http_capture.log)",
+      ];
+      for (let i = 1; i <= 150; i++) {
+        if (i === 41 || i === 92) {
+          rows.push(
+            `X-Auth-Token: ${toBase64(decoyFlag(seedHex, i))} valid=false status=401`,
+          );
+        } else if (i === 117) {
+          rows.push(`X-Auth-Token: ${b64} valid=true status=200`);
+        } else if (i % 4 === 0) {
+          rows.push(`GET /api/v1/items/${i} HTTP/1.1 200`);
+        } else if (i % 4 === 1) {
+          rows.push(`Host: portal.study.test`);
+        } else {
+          rows.push(`User-Agent: StudyClient/2.${i % 5}`);
+        }
+      }
+      return { files: { "http_capture.log": rows.join("\n") } };
+    }
+
+    // CTF024 (id: 59): DNSトンネリングの解読 (grep exfil.evil.test | cut -d. -f1 | tr -d '\n' | xxd -r -p)
+    case 59: {
+      const hexAns = toHex(answer);
+      // Split hex string into 6-char labels
+      const labels: string[] = [];
+      for (let p = 0; p < hexAns.length; p += 6) {
+        labels.push(hexAns.slice(p, p + 6));
+      }
+      const rows: string[] = [
+        "# DNS Query Log (dns_queries.log)",
+        "# .evil.test 宛ての不審なサブドメイン先頭ラベルを連結し16進数復号せよ。",
+      ];
+      let li = 0;
+      for (let i = 1; i <= 170; i++) {
+        if (li < labels.length && i === 20 + li * 20) {
+          rows.push(`${labels[li++]}.exfil.evil.test A 203.0.113.55`);
+        } else if (i % 15 === 0) {
+          rows.push(`www.decoy${i}.corp.test A 192.0.2.${(i % 200) + 1}`);
+        } else {
+          rows.push(`api-${i}.cdn.study.test A 198.51.100.${(i % 200) + 1}`);
+        }
+      }
+      return { files: { "dns_queries.log": rows.join("\n") } };
+    }
+
+    // CTF025 (id: 60): 設定ファイル改ざん×Base64 (diff + grep ">" + awk + base64 -d)
+    case 60: {
+      const orig: string[] = ["# nginx.conf baseline"];
+      for (let i = 1; i <= 95; i++) {
+        orig.push(`location /svc${i} { proxy_pass http://10.0.0.${i}; }`);
+      }
+      const prod = [...orig];
+      prod[61] = `proxy_set_header X-Backdoor ${b64} ;`;
+      return {
+        files: {
+          "nginx.conf.orig": orig.join("\n"),
+          "nginx.conf.prod": prod.join("\n"),
+        },
+      };
+    }
+
+    // CTF026 (id: 61): ゴミ箱＋ノイズクレンジング (restore + grep + awk + sed + base64 -d)
+    case 61: {
+      const masked =
+        b64.slice(0, 6) + "_MASK_" + b64.slice(6, 14) + "_MASK_" + b64.slice(14);
+      const dump: string[] = [
+        "# 消去されたメモリダンプ (wiped_dump.log)",
+      ];
+      for (let i = 1; i <= 60; i++) {
+        if (i === 37) {
+          dump.push(`RECOVERED ${masked} ok`);
+        } else {
+          dump.push(`GARBAGE ${toBase64(`junk-${i}`)} skip`);
+        }
+      }
+      return {
+        files: {
+          "recovery_hint.txt":
+            "wiped_dump.log がゴミ箱に削除されています。\nrestore wiped_dump.log で復元し、RECOVERED 行の第2列から _MASK_ を除去して Base64 復号してください。",
+        },
+        trash: {
+          "wiped_dump.log": dump.join("\n"),
+        },
+      };
+    }
+
+    // CTF027 (id: 62): 環境変数とログの照合 (env + grep -r + grep + awk + base64 -d)
+    case 62: {
+      const nodes = ["node-01", "node-04", "node-07", "node-09", "node-12"];
+      const files: Record<string, string | null> = {
+        "cluster_note.txt":
+          "環境変数 TARGET_NODE に調査対象ノード名が設定されています。\ncluster/ 配下を grep -r で検索し、CRITICAL 行の第3列を Base64 復号してください。",
+      };
+      for (const node of nodes) {
+        const rows: string[] = [];
+        for (let i = 1; i <= 25; i++) {
+          if (node === "node-09" && i === 18) {
+            rows.push(`${node} CRITICAL ${b64}`);
+          } else if (node !== "node-09" && i === 12) {
+            rows.push(`${node} CRITICAL ${toBase64(decoyFlag(seedHex, i + node.length))}`);
+          } else {
+            rows.push(`${node} INFO heartbeat=${i}`);
+          }
+        }
+        files[`cluster/${node}.log`] = rows.join("\n");
+      }
+      return {
+        files,
+        env: {
+          TARGET_NODE: "node-09",
+        },
+      };
+    }
+
+    // CTF028 (id: 63): 3段階エンコードの封印解除 (Hex → ROT13 → Base64)
+    case 63: {
+      const layer3 = toHex(rot13(b64));
+      const rows: string[] = [
+        "# 多段暗号データ (cipher_layers.txt)",
+        "# Base64 → ROT13 → 16進数 の3段階で符号化されています。逆順に復号してください。",
+        `LAYER1 ${toHex(rot13(toBase64(decoyFlag(seedHex, 131))))}`,
+        `LAYER2 ${toHex(rot13(toBase64(decoyFlag(seedHex, 132))))}`,
+        `LAYER3 ${layer3}`,
+        `LAYER4 ${toHex(rot13(toBase64(decoyFlag(seedHex, 133))))}`,
+      ];
+      return { files: { "cipher_layers.txt": rows.join("\n") } };
+    }
+
+    // CTF029 (id: 64): サプライチェーン攻撃の痕跡追跡 (grep -r + chmod 600 + cut + xxd + base64)
+    case 64: {
+      const files: Record<string, string | null> = {
+        "supply_chain_brief.txt":
+          "【サプライチェーン攻撃調査】\npackages/ 配下の複数パッケージの中に BACKDOOR が仕込まれています。\n1. grep -r BACKDOOR packages で汚染パッケージと隠しスクリプトを特定\n2. 権限 000 の隠しスクリプトを chmod 600 で解除\n3. PAYLOAD= の右辺を 16進数 → Base64 で2段階復号せよ。",
+        "packages/pkg-a/manifest.json": '{"name":"pkg-a","version":"1.0.2","status":"clean"}',
+        "packages/pkg-b/manifest.json": '{"name":"pkg-b","version":"2.1.0","status":"clean"}',
+        "packages/pkg-c/manifest.json": '{"name":"pkg-c","version":"0.9.4","status":"clean"}',
+        "packages/pkg-d/manifest.json":
+          '{"name":"pkg-d","version":"3.4.1","alert":"BACKDOOR","script":"packages/pkg-d/.install.sh"}',
+        "packages/pkg-d/.install.sh": `#!/bin/sh\n# postinstall hook\nDECOY=${toHex(toBase64(decoyFlag(seedHex, 141)))}\nPAYLOAD=${hexOfB64}\necho done`,
+        "packages/pkg-e/manifest.json": '{"name":"pkg-e","version":"1.2.8","status":"clean"}',
+        "packages/pkg-f/manifest.json": '{"name":"pkg-f","version":"4.0.0","status":"clean"}',
+      };
+      return {
+        files,
+        modes: {
+          "packages/pkg-d/.install.sh": "000",
+        },
+      };
+    }
+
+    // CTF030 (id: 65): 最終決戦：APT侵入経路の完全解明 (env → grep -r → restore → sed → xxd → ROT13 → Base64)
+    case 65: {
+      const rawHex = toHex(rot13(b64));
+      const junked =
+        rawHex.slice(0, 12) +
+        "_JUNK_" +
+        rawHex.slice(12, 28) +
+        "_JUNK_" +
+        rawHex.slice(28);
+      return {
+        files: {
+          "APT_BRIEFING.txt":
+            "【最終決戦：APT 侵入経路の完全解明】\n1. env で INCIDENT_CODE を確認せよ。\n2. soc/ 配下を grep -r で横断検索し、ゴミ箱へ消された証拠ファイル名を特定せよ。\n3. restore で復元し、EXFIL 行の第2列から _JUNK_ を除去 → 16進数 → ROT13 → Base64 の順で最終 FLAG を奪還せよ。",
+          "soc/siem/alerts.log":
+            "INFO APT-101 closed\nCRITICAL APT-409 deleted_artifact=apt_payload.hex\nINFO APT-205 false_positive",
+          "soc/edr/hosts.log": "INFO host-01 ok\nINFO host-02 ok",
+          "soc/net/flows.log": "ALLOW 192.0.2.10\nALLOW 192.0.2.20",
+        },
+        env: {
+          INCIDENT_CODE: "APT-409",
+        },
+        trash: {
+          "apt_payload.hex": `NOISE ${toHex(rot13(toBase64(decoyFlag(seedHex, 151))))}\nEXFIL ${junked}\nEOF 0000`,
+        },
+      };
+    }
+
     default:
       return { files: { ".memo": answer } };
   }

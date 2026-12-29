@@ -115,7 +115,11 @@ function Raw(
   const el = useRef<HTMLDivElement>(null),
     ref = useRef(props),
     term = useRef<Terminal | null>(null),
-    inject = useRef<(d: string) => void>(() => {});
+    inject = useRef<(d: string) => void>(() => {}),
+    submitDirect = useRef<(line: string) => void>(() => {});
+  const [mobileInput, setMobileInput] = useState("");
+  const [mobileHistIdx, setMobileHistIdx] = useState(-1);
+  const mobileInputRef = useRef<HTMLInputElement>(null);
   ref.current = props;
   useEffect(() => {
     let live = true;
@@ -141,6 +145,12 @@ function Raw(
         const fit = new FitAddon();
         t.loadAddon(fit);
         t.open(el.current!);
+        if (t.textarea) {
+          t.textarea.setAttribute("autocapitalize", "off");
+          t.textarea.setAttribute("autocorrect", "off");
+          t.textarea.setAttribute("autocomplete", "off");
+          t.textarea.setAttribute("spellcheck", "false");
+        }
         if (ref.current.frame)
           t.registerLinkProvider({
             provideLinks(y, done) {
@@ -464,6 +474,7 @@ function Raw(
             }
           } else if (d[0] >= " ") {
             const a = d
+              .replace(/\u3000/g, " ")
               .replace(/[\x00-\x1f]/g, "")
               .slice(0, Math.max(0, 1024 - s.length));
             s = s.slice(0, pos) + a + s.slice(pos);
@@ -472,6 +483,12 @@ function Raw(
           draw();
         };
         inject.current = handleData;
+        submitDirect.current = (rawLine: string) => {
+          const cleaned = rawLine.replace(/\u3000/g, " ");
+          s = cleaned;
+          pos = cleaned.length;
+          handleData("\r");
+        };
         t.onData(handleData);
         t.attachCustomKeyEventHandler((e) => {
           if (e.ctrlKey && e.key === "c" && t.hasSelection()) {
@@ -539,42 +556,109 @@ function Raw(
         }}
       />
       {!props.frame && (
-        <div
-          className="mobile-quick-keys"
-          aria-label="スマホ用補助キー"
-          onMouseDown={(e) => e.preventDefault()}
-        >
-          {[
-            { label: "Tab", data: "\t" },
-            { label: "↑", data: "\x1b[A" },
-            { label: "↓", data: "\x1b[B" },
-            { label: "|", data: " | " },
-            { label: "-", data: "-" },
-            { label: "/", data: "/" },
-            { label: ">", data: " > " },
-            { label: "&&", data: " && " },
-            { label: ".", data: "." },
-            { label: "ls -la", data: "ls -la\r" },
-            { label: "cat ", data: "cat " },
-            { label: "grep ", data: "grep " },
-            { label: "find .", data: "find .\r" },
-            { label: "cd ", data: "cd " },
-            { label: "Ctrl+C", data: "\x03" },
-            { label: "Enter", data: "\r", primary: true },
-          ].map((k) => (
-            <button
-              key={k.label}
-              type="button"
-              className={k.primary ? "primary" : ""}
-              onClick={() => {
-                inject.current(k.data);
-                term.current?.focus();
+        <>
+          <form
+            className="mobile-cmd-bar"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const cmd = mobileInput.replace(/\u3000/g, " ");
+              submitDirect.current(cmd);
+              setMobileInput("");
+              setMobileHistIdx(-1);
+              mobileInputRef.current?.focus();
+            }}
+          >
+            <span className="mobile-cmd-prompt" aria-hidden>
+              $
+            </span>
+            <input
+              ref={mobileInputRef}
+              type="text"
+              value={mobileInput}
+              onChange={(e) => {
+                setMobileInput(e.target.value.replace(/\u3000/g, " "));
+                setMobileHistIdx(-1);
               }}
-            >
-              {k.label}
+              placeholder="コマンドを入力（スペース入力OK）"
+              autoCapitalize="off"
+              autoCorrect="off"
+              autoComplete="off"
+              spellCheck={false}
+              enterKeyHint="send"
+              aria-label="モバイル用コマンド入力"
+            />
+            <button type="submit" className="primary">
+              実行
             </button>
-          ))}
-        </div>
+          </form>
+          <div
+            className="mobile-quick-keys"
+            aria-label="スマホ用補助キー"
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            {[
+              { label: "Space", kind: "insert" as const, data: " " },
+              { label: "Tab", kind: "tab" as const, data: "\t" },
+              { label: "↑", kind: "hist" as const, data: "up" },
+              { label: "↓", kind: "hist" as const, data: "down" },
+              { label: "|", kind: "insert" as const, data: " | " },
+              { label: "-", kind: "insert" as const, data: "-" },
+              { label: "/", kind: "insert" as const, data: "/" },
+              { label: ">", kind: "insert" as const, data: " > " },
+              { label: "&&", kind: "insert" as const, data: " && " },
+              { label: ".", kind: "insert" as const, data: "." },
+              { label: "ls -la", kind: "run" as const, data: "ls -la" },
+              { label: "cat ", kind: "insert" as const, data: "cat " },
+              { label: "grep ", kind: "insert" as const, data: "grep " },
+              { label: "find .", kind: "run" as const, data: "find ." },
+              { label: "cd ", kind: "insert" as const, data: "cd " },
+              { label: "クリア", kind: "clear" as const, data: "" },
+            ].map((k) => (
+              <button
+                key={k.label}
+                type="button"
+                onClick={() => {
+                  if (k.kind === "insert") {
+                    setMobileInput((prev) => prev + k.data);
+                    mobileInputRef.current?.focus();
+                  } else if (k.kind === "run") {
+                    submitDirect.current(k.data);
+                    setMobileInput("");
+                    setMobileHistIdx(-1);
+                  } else if (k.kind === "clear") {
+                    setMobileInput("");
+                    setMobileHistIdx(-1);
+                    inject.current("\x03");
+                    mobileInputRef.current?.focus();
+                  } else if (k.kind === "tab") {
+                    const completed =
+                      props.ghost && props.ghost.startsWith(mobileInput)
+                        ? props.ghost
+                        : complete(props.r.v, mobileInput);
+                    setMobileInput(completed);
+                    mobileInputRef.current?.focus();
+                  } else if (k.kind === "hist") {
+                    const hist = props.r.v.history;
+                    const nextIdx = Math.max(
+                      -1,
+                      Math.min(
+                        hist.length - 1,
+                        mobileHistIdx + (k.data === "up" ? 1 : -1),
+                      ),
+                    );
+                    setMobileHistIdx(nextIdx);
+                    setMobileInput(
+                      nextIdx < 0 ? "" : hist.at(-1 - nextIdx) || "",
+                    );
+                    mobileInputRef.current?.focus();
+                  }
+                }}
+              >
+                {k.label}
+              </button>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
